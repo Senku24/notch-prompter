@@ -1,6 +1,23 @@
 // Generates the AppIcon PNGs. Run: swift scripts/make_icon.swift
 import AppKit
 
+/// Apple-style continuous-corner squircle (superellipse, n = 5).
+func squircle(_ r: CGRect, n: CGFloat = 5) -> CGPath {
+    let path = CGMutablePath()
+    let steps = 360
+    for i in 0...steps {
+        let t = CGFloat(i) / CGFloat(steps) * 2 * .pi
+        let c = cos(t), s = sin(t)
+        let x = r.midX + (r.width / 2) * (c < 0 ? -1 : 1) * pow(abs(c), 2 / n)
+        let y = r.midY + (r.height / 2) * (s < 0 ? -1 : 1) * pow(abs(s), 2 / n)
+        i == 0 ? path.move(to: CGPoint(x: x, y: y)) : path.addLine(to: CGPoint(x: x, y: y))
+    }
+    path.closeSubpath()
+    return path
+}
+
+// Brand: "The reading beam" — the camera notch emits a cone of light; three lines of script ride it,
+// brightest nearest the lens, fading away. Midnight-to-violet field, cyan→pink light.
 func draw(_ px: Int) -> Data {
     let s = CGFloat(px)
     let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: px, pixelsHigh: px, bitsPerSample: 8,
@@ -11,60 +28,85 @@ func draw(_ px: Int) -> Data {
     let ctx = NSGraphicsContext.current!.cgContext
     let cs = CGColorSpaceCreateDeviceRGB()
     let u = s / 1024
+    func col(_ r: CGFloat, _ g: CGFloat, _ b: CGFloat, _ a: CGFloat = 1) -> CGColor { CGColor(red: r, green: g, blue: b, alpha: a) }
 
-    // Body: macOS icon grid (824pt of 1024), continuous-ish rounded square.
     let body = CGRect(x: 100 * u, y: 100 * u, width: 824 * u, height: 824 * u)
-    let bodyPath = CGPath(roundedRect: body, cornerWidth: 186 * u, cornerHeight: 186 * u, transform: nil)
-    ctx.saveGState()
-    ctx.addPath(bodyPath); ctx.clip()
-    let bg = CGGradient(colorsSpace: cs, colors: [
-        CGColor(red: 0.10, green: 0.09, blue: 0.24, alpha: 1), CGColor(red: 0.03, green: 0.03, blue: 0.09, alpha: 1)] as CFArray,
-        locations: [0, 1])!
-    ctx.drawLinearGradient(bg, start: CGPoint(x: body.minX, y: body.maxY), end: CGPoint(x: body.maxX, y: body.minY), options: [])
-    // soft aurora glow
-    let glow = CGGradient(colorsSpace: cs, colors: [
-        CGColor(red: 0.35, green: 0.85, blue: 1, alpha: 0.45), CGColor(red: 0.35, green: 0.85, blue: 1, alpha: 0)] as CFArray,
-        locations: [0, 1])!
-    ctx.drawRadialGradient(glow, startCenter: CGPoint(x: 512 * u, y: 640 * u), startRadius: 0,
-                           endCenter: CGPoint(x: 512 * u, y: 640 * u), endRadius: 430 * u, options: [])
+    let shape = squircle(body)
 
-    // Glass panel hanging from the top edge, wrapping a black notch.
-    let panel = CGRect(x: 232 * u, y: 330 * u, width: 560 * u, height: 594 * u)
-    let pp = CGPath(roundedRect: panel, cornerWidth: 90 * u, cornerHeight: 90 * u, transform: nil)
+    // Soft contact shadow under the tile
     ctx.saveGState()
-    ctx.addPath(pp); ctx.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 0.10)); ctx.fillPath()
-    ctx.addPath(pp); ctx.setStrokeColor(CGColor(red: 1, green: 1, blue: 1, alpha: 0.22)); ctx.setLineWidth(3 * u); ctx.strokePath()
+    ctx.setShadow(offset: CGSize(width: 0, height: -14 * u), blur: 28 * u, color: col(0, 0, 0, 0.35))
+    ctx.addPath(shape); ctx.setFillColor(col(0.05, 0.05, 0.12)); ctx.fillPath()
     ctx.restoreGState()
 
-    // Notch
-    let notch = CGRect(x: 392 * u, y: 804 * u, width: 240 * u, height: 120 * u)
-    ctx.setFillColor(CGColor(red: 0, green: 0, blue: 0, alpha: 1))
-    ctx.addPath(CGPath(roundedRect: notch, cornerWidth: 44 * u, cornerHeight: 44 * u, transform: nil))
-    ctx.fillPath()
-    ctx.fill(CGRect(x: notch.minX, y: notch.maxY - 50 * u, width: notch.width, height: 50 * u))
+    ctx.saveGState()
+    ctx.addPath(shape); ctx.clip()
 
-    // Three text lines, fading away from the reading line.
-    let lines: [(CGFloat, CGFloat, CGFloat)] = [(700, 380, 1.0), (590, 300, 0.45), (490, 340, 0.2)]
-    for (y, w, a) in lines {
-        let r = CGRect(x: (512 - w / 2) * u, y: y * u - 26 * u, width: w * u, height: 52 * u)
+    // Field: deep midnight → indigo-violet
+    let bg = CGGradient(colorsSpace: cs, colors: [col(0.20, 0.13, 0.46), col(0.07, 0.06, 0.22), col(0.02, 0.02, 0.09)] as CFArray, locations: [0, 0.5, 1])!
+    ctx.drawLinearGradient(bg, start: CGPoint(x: body.minX, y: body.maxY), end: CGPoint(x: body.maxX * 0.9, y: body.minY), options: [])
+
+    // Cone of light from the notch
+    let cx = body.midX
+    let cone = CGMutablePath()
+    cone.move(to: CGPoint(x: cx - 90 * u, y: body.maxY - 118 * u))
+    cone.addLine(to: CGPoint(x: cx + 90 * u, y: body.maxY - 118 * u))
+    cone.addLine(to: CGPoint(x: cx + 400 * u, y: body.minY))
+    cone.addLine(to: CGPoint(x: cx - 400 * u, y: body.minY))
+    cone.closeSubpath()
+    ctx.saveGState()
+    ctx.addPath(cone); ctx.clip()
+    let beam = CGGradient(colorsSpace: cs, colors: [col(0.45, 0.85, 1, 0.55), col(0.62, 0.50, 1, 0.22), col(1, 0.45, 0.75, 0.0)] as CFArray, locations: [0, 0.5, 1])!
+    ctx.drawLinearGradient(beam, start: CGPoint(x: cx, y: body.maxY - 118 * u), end: CGPoint(x: cx, y: body.minY), options: [])
+    ctx.restoreGState()
+
+    // Script lines riding the beam (wider as they move away from the lens)
+    let lines: [(y: CGFloat, w: CGFloat, a: CGFloat)] = [(690, 330, 1.0), (560, 450, 0.55), (430, 560, 0.28)]
+    for l in lines {
+        let r = CGRect(x: (512 - l.w / 2) * u, y: (l.y - 30) * u, width: l.w * u, height: 60 * u)
         ctx.saveGState()
-        if a == 1.0 { ctx.setShadow(offset: .zero, blur: 40 * u, color: CGColor(red: 0.35, green: 0.85, blue: 1, alpha: 0.9)) }
-        ctx.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: a))
-        ctx.addPath(CGPath(roundedRect: r, cornerWidth: 26 * u, cornerHeight: 26 * u, transform: nil)); ctx.fillPath()
+        if l.a == 1.0 { ctx.setShadow(offset: .zero, blur: 46 * u, color: col(0.40, 0.88, 1, 0.95)) }
+        ctx.addPath(CGPath(roundedRect: r, cornerWidth: 30 * u, cornerHeight: 30 * u, transform: nil))
+        ctx.clip()
+        let g = CGGradient(colorsSpace: cs, colors: [col(1, 1, 1, l.a), col(0.78, 0.95, 1, l.a)] as CFArray, locations: [0, 1])!
+        ctx.drawLinearGradient(g, start: CGPoint(x: r.midX, y: r.maxY), end: CGPoint(x: r.midX, y: r.minY), options: [])
         ctx.restoreGState()
     }
-    // progress bar
-    let bar = CGRect(x: 332 * u, y: 392 * u, width: 360 * u, height: 14 * u)
-    ctx.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 0.14))
-    ctx.addPath(CGPath(roundedRect: bar, cornerWidth: 7 * u, cornerHeight: 7 * u, transform: nil)); ctx.fillPath()
-    let fill = CGRect(x: bar.minX, y: bar.minY, width: bar.width * 0.55, height: bar.height)
+
+    // The notch: black housing flush with the top edge, with a lens
+    let nw = 250 * u, nh = 118 * u
+    let notch = CGMutablePath()
+    notch.move(to: CGPoint(x: cx - nw / 2, y: body.maxY + 2 * u))
+    notch.addLine(to: CGPoint(x: cx - nw / 2, y: body.maxY - nh + 46 * u))
+    notch.addQuadCurve(to: CGPoint(x: cx - nw / 2 + 46 * u, y: body.maxY - nh), control: CGPoint(x: cx - nw / 2, y: body.maxY - nh))
+    notch.addLine(to: CGPoint(x: cx + nw / 2 - 46 * u, y: body.maxY - nh))
+    notch.addQuadCurve(to: CGPoint(x: cx + nw / 2, y: body.maxY - nh + 46 * u), control: CGPoint(x: cx + nw / 2, y: body.maxY - nh))
+    notch.addLine(to: CGPoint(x: cx + nw / 2, y: body.maxY + 2 * u))
+    notch.closeSubpath()
     ctx.saveGState()
-    ctx.addPath(CGPath(roundedRect: fill, cornerWidth: 7 * u, cornerHeight: 7 * u, transform: nil)); ctx.clip()
-    let g2 = CGGradient(colorsSpace: cs, colors: [CGColor(red: 0.35, green: 0.85, blue: 1, alpha: 1),
-        CGColor(red: 0.65, green: 0.55, blue: 1, alpha: 1), CGColor(red: 1, green: 0.45, blue: 0.75, alpha: 1)] as CFArray, locations: [0, 0.5, 1])!
-    ctx.drawLinearGradient(g2, start: CGPoint(x: fill.minX, y: 0), end: CGPoint(x: fill.maxX, y: 0), options: [])
+    ctx.setShadow(offset: CGSize(width: 0, height: -6 * u), blur: 22 * u, color: col(0, 0, 0, 0.6))
+    ctx.addPath(notch); ctx.setFillColor(col(0, 0, 0)); ctx.fillPath()
     ctx.restoreGState()
+    // lens
+    let lens = CGRect(x: cx - 17 * u, y: body.maxY - 78 * u, width: 34 * u, height: 34 * u)
+    let lg = CGGradient(colorsSpace: cs, colors: [col(0.35, 0.80, 1), col(0.10, 0.12, 0.40), col(0.02, 0.02, 0.08)] as CFArray, locations: [0, 0.55, 1])!
+    ctx.saveGState()
+    ctx.addEllipse(in: lens); ctx.clip()
+    ctx.drawRadialGradient(lg, startCenter: CGPoint(x: lens.midX - 5 * u, y: lens.midY + 6 * u), startRadius: 0,
+                           endCenter: CGPoint(x: lens.midX, y: lens.midY), endRadius: 20 * u, options: [.drawsAfterEndLocation])
     ctx.restoreGState()
+    ctx.setFillColor(col(1, 1, 1, 0.9))
+    ctx.fillEllipse(in: CGRect(x: lens.midX - 9 * u, y: lens.midY + 4 * u, width: 8 * u, height: 8 * u))
+
+    // Top-edge gloss + inner rim light
+    let gloss = CGGradient(colorsSpace: cs, colors: [col(1, 1, 1, 0.16), col(1, 1, 1, 0)] as CFArray, locations: [0, 1])!
+    ctx.drawLinearGradient(gloss, start: CGPoint(x: 0, y: body.maxY), end: CGPoint(x: 0, y: body.midY + 120 * u), options: [])
+    ctx.restoreGState()
+
+    ctx.saveGState()
+    ctx.addPath(shape); ctx.setStrokeColor(col(1, 1, 1, 0.18)); ctx.setLineWidth(3 * u); ctx.strokePath()
+    ctx.restoreGState()
+
     NSGraphicsContext.restoreGraphicsState()
     return rep.representation(using: .png, properties: [:])!
 }
