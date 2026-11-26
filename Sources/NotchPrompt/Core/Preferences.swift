@@ -27,4 +27,10 @@ struct Preferences {
         get { defaults.bool(forKey: "tipDismissed") }
         nonmutating set { defaults.set(newValue, forKey: "tipDismissed") }
     }
+
+    /// Pop the overlay out of the notch when the app launches (if there is a script). Default on.
+    var showOnLaunch: Bool {
+        get { defaults.object(forKey: "showOnLaunch") as? Bool ?? true }
+        nonmutating set { defaults.set(newValue, forKey: "showOnLaunch") }
+    }
 }

@@ -30,6 +30,9 @@ Only one display was available: **Dell S2725QC 3840×2160 (looks like 1920×1080
 - End of script: 5 s draining timer + pause button; unpaused → on a real run the panel collapsed to its pill (120×30) and left the screen ~5 s after the last line (**observed** via window list on the Dell). Pause-click path is unit-tested; real click **untested**.
 - Pop-out / minimize / hover animations and translucency: implemented, **not visually observed live** (locked session); layout checked via offscreen render only.
 
+## Launch animation (3.md) — observed, Release build, Dell
+Frames sampled every ~120 ms after launching `NotchPrompt.app` with a saved script (no flags): 258×83 → 470×164 → 493×173 (overshoot) → 480×168 settled, all at y=0. Collapses to a 120×30 pill and leaves the screen after the script + 5 s timer. Glass tint lowered to 16% over an 85% blur (visual result **not seen live**).
+
 ## To finish the acceptance run (≈5 min, unlocked desktop)
 1. `scripts/verify.sh` → expect `focus kept` and `sharing 0`.
 2. With a meeting app frontmost, start from the menu-bar item; type into the meeting window — keystrokes must still land there. Click the panel text (pause), `+`/`−`, hover/leave; the meeting window must stay key.

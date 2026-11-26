@@ -14,6 +14,7 @@ final class PrompterController {
     private var bag = Set<AnyCancellable>()
     private var presentation: Presentation = .hidden
     private var generation = 0
+    private let animator = FrameAnimator()
 
     /// Called when the user asks to go back to writing.
     var onEdit: () -> Void = {}
@@ -33,6 +34,8 @@ final class PrompterController {
             .sink { [weak self] _ in
                 self?.vm.reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
             }.store(in: &bag)
+        NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)
+            .sink { [weak self] _ in self?.reanchor() }.store(in: &bag)
         model.$script.dropFirst().sink { [weak self] _ in self?.relayoutSoon() }.store(in: &bag)
         model.$fontSize.dropFirst().sink { [weak self] _ in self?.relayoutSoon() }.store(in: &bag)
         model.engine.$isHovering.removeDuplicates().dropFirst()
@@ -77,14 +80,15 @@ final class PrompterController {
     }
 
     private func relayoutSoon() {
-        guard isVisible else { return }
+        guard presentation == .shown else { return }
         relayoutNow()
         panel?.setFrame(currentFrame, display: false)
     }
 
     private func reanchor() {
         vm.geometry = Self.currentGeometry()
-        guard isVisible else { return }
+        guard presentation == .shown else { return }
+        animator.cancel()
         panel?.setFrame(currentFrame, display: false)
     }
 
@@ -110,6 +114,7 @@ final class PrompterController {
         vm.contentOpacity = 0
 
         if vm.reduceMotion {
+            animator.cancel()
             panel.setFrame(target, display: false)
             panel.alphaValue = 0
             panel.orderFrontRegardless()
@@ -119,17 +124,20 @@ final class PrompterController {
             }, completionHandler: { [weak self] in MainActor.assumeIsolated { self?.finishShowing(gen) } })
             vm.contentOpacity = 1
         } else {
+            animator.cancel()
             panel.alphaValue = 1
-            panel.setFrame(vm.geometry.collapsedFrame, display: false)
+            panel.setFrame(vm.geometry.collapsedFrame, display: false)   // start exactly inside the notch
             panel.orderFrontRegardless()
-            NSAnimationContext.runAnimationGroup({ ctx in
-                ctx.duration = 0.5
-                ctx.timingFunction = CAMediaTimingFunction(controlPoints: 0.2, 1.25, 0.35, 1)  // gentle overshoot "pop"
-                panel.animator().setFrame(target, display: false)
-            }, completionHandler: { [weak self] in MainActor.assumeIsolated { self?.finishShowing(gen) } })
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) { [weak self] in
-                guard let self, gen == self.generation else { return }
-                withAnimation(.easeOut(duration: 0.28)) { self.vm.contentOpacity = 1 }
+            // Let the window server map the collapsed window first so the pop-out is visible even at launch.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) { [weak self] in
+                guard let self, gen == self.generation, let panel = self.panel else { return }
+                self.animator.animate(panel, to: target, duration: 0.55, curve: { Curves.easeOutBack($0) }) {
+                    self.finishShowing(gen)
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) { [weak self] in
+                    guard let self, gen == self.generation else { return }
+                    withAnimation(.easeOut(duration: 0.3)) { self.vm.contentOpacity = 1 }
+                }
             }
         }
     }
@@ -161,27 +169,22 @@ final class PrompterController {
         presentation = .hiding
         generation += 1
         let gen = generation
-        let done: @Sendable () -> Void = { [weak self] in
-            MainActor.assumeIsolated {
-                guard let self, gen == self.generation else { return }
-                panel.orderOut(nil)
-                self.presentation = .hidden
-            }
+        let done: @MainActor () -> Void = { [weak self] in
+            guard let self, gen == self.generation else { return }
+            panel.orderOut(nil)
+            self.presentation = .hidden
         }
         if vm.reduceMotion {
+            animator.cancel()
             withAnimation(.easeIn(duration: 0.12)) { vm.contentOpacity = 0 }
             NSAnimationContext.runAnimationGroup({ ctx in
                 ctx.duration = 0.15
                 panel.animator().alphaValue = 0
-            }, completionHandler: done)
+            }, completionHandler: { MainActor.assumeIsolated { done() } })
         } else {
             withAnimation(.easeIn(duration: 0.16)) { vm.contentOpacity = 0 }
-            let collapsed = vm.geometry.collapsedFrame
-            NSAnimationContext.runAnimationGroup({ ctx in
-                ctx.duration = 0.42
-                ctx.timingFunction = CAMediaTimingFunction(controlPoints: 0.55, 0.0, 0.25, 1)
-                panel.animator().setFrame(collapsed, display: false)
-            }, completionHandler: done)
+            animator.animate(panel, to: vm.geometry.collapsedFrame, duration: 0.45,
+                             curve: Curves.easeInOutCubic, completion: done)
         }
     }
 
@@ -190,11 +193,7 @@ final class PrompterController {
         guard presentation == .shown, let panel else { return }
         let target = currentFrame
         if vm.reduceMotion { panel.setFrame(target, display: false); return }
-        NSAnimationContext.runAnimationGroup { ctx in
-            ctx.duration = 0.24
-            ctx.timingFunction = CAMediaTimingFunction(controlPoints: 0.25, 1.0, 0.4, 1)
-            panel.animator().setFrame(target, display: false)
-        }
+        animator.animate(panel, to: target, duration: 0.26, curve: { Curves.easeOutBack($0, overshoot: 0.6) })
     }
 
     private func makePanel() -> PrompterPanel {

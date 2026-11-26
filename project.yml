@@ -11,6 +11,9 @@ settings:
     CODE_SIGN_STYLE: Automatic
     CODE_SIGN_IDENTITY: "-"
     ENABLE_HARDENED_RUNTIME: YES
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
 targets:
   NotchPrompt:
     type: application
@@ -23,7 +26,11 @@ targets:
         CFBundleDisplayName: NotchPrompt
         LSUIElement: true
         LSMinimumSystemVersion: "14.0"
-        NSHumanReadableCopyright: ""
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        LSApplicationCategoryType: public.app-category.productivity
+        LSMultipleInstancesProhibited: true
+        NSHumanReadableCopyright: "Copyright © 2026 NotchPrompt. All rights reserved."
     entitlements:
       path: Sources/NotchPrompt/NotchPrompt.entitlements
       properties:

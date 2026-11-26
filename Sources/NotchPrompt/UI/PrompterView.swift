@@ -43,6 +43,9 @@ struct VisualEffectBlur: NSViewRepresentable {
 }
 
 enum Theme {
+    /// Glass: lower = more transparent.
+    static let glassTint = 0.16
+    static let blurOpacity = 0.85
     static let glow = Color(red: 0.35, green: 0.85, blue: 1.0)
     static let readingTop = Color.white
     static let readingBottom = Color(red: 0.80, green: 0.96, blue: 1.0)
@@ -64,8 +67,8 @@ struct PrompterView: View {
         ZStack(alignment: .top) {
             // Translucent glass that wraps the notch and the bar area beside it.
             ZStack {
-                VisualEffectBlur()
-                Color.black.opacity(0.38)
+                VisualEffectBlur().opacity(Theme.blurOpacity)
+                Color.black.opacity(Theme.glassTint)
             }
             .clipShape(shape)
             .overlay(shape.strokeBorder(.white.opacity(0.10), lineWidth: 0.5))
@@ -125,6 +128,7 @@ struct PrompterView: View {
                     .font(Font(TextLayout.font(size: vm.fontSize)))
                     .foregroundStyle(LinearGradient(colors: [Theme.readingTop, Theme.readingBottom],
                                                     startPoint: .top, endPoint: .bottom))
+                    .shadow(color: .black.opacity(0.55), radius: 2.5, y: 1)      // legibility over bright content
                     .shadow(color: Theme.glow.opacity(0.55 * reading), radius: 7)
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
