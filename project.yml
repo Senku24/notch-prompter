@@ -1,0 +1,54 @@
+name: NotchPrompt
+options:
+  bundleIdPrefix: dev.notchprompt
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MACOSX_DEPLOYMENT_TARGET: "14.0"
+    CODE_SIGN_STYLE: Automatic
+    CODE_SIGN_IDENTITY: "-"
+    ENABLE_HARDENED_RUNTIME: YES
+targets:
+  NotchPrompt:
+    type: application
+    platform: macOS
+    sources: [Sources/NotchPrompt]
+    info:
+      path: Sources/NotchPrompt/Info.plist
+      properties:
+        CFBundleName: NotchPrompt
+        CFBundleDisplayName: NotchPrompt
+        LSUIElement: true
+        LSMinimumSystemVersion: "14.0"
+        NSHumanReadableCopyright: ""
+    entitlements:
+      path: Sources/NotchPrompt/NotchPrompt.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.notchprompt.NotchPrompt
+        GENERATE_INFOPLIST_FILE: NO
+  NotchPromptTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [Tests/NotchPromptTests]
+    dependencies:
+      - target: NotchPrompt
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.notchprompt.NotchPromptTests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/NotchPrompt.app/Contents/MacOS/NotchPrompt"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+schemes:
+  NotchPrompt:
+    build:
+      targets:
+        NotchPrompt: all
+        NotchPromptTests: [test]
+    test:
+      targets: [NotchPromptTests]
