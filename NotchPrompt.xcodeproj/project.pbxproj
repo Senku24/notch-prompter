@@ -10,9 +10,14 @@
 		1B30A60788BA0C431DB5205D /* TextLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED5C6ECC7360ECC3F409693E /* TextLayout.swift */; };
 		2A7B16C9D40486A4016CA84B /* EngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D41F6A621C5A0F2B9B1D401B /* EngineTests.swift */; };
 		3A21C34CC35EF31042D87C7E /* GeometryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6DA53B7286B1BBE1CCBF0130 /* GeometryTests.swift */; };
+		71AFCD92B19FE1A9756A4A26 /* PrompterPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76765EBEE2E3643CCCFAA1C4 /* PrompterPanel.swift */; };
+		81653A25453FABFC8D2A8EA8 /* EditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DCC8DD49CCB3D2AA4263496F /* EditorView.swift */; };
 		9007C9E4E260CA63BC1A2947 /* NotchGeometry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E3E1212EB9E6B49AAB5F04E /* NotchGeometry.swift */; };
+		9267595E5E9586B87B9E8C0A /* PrompterView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE29A1668671375559748B8E /* PrompterView.swift */; };
+		9CBE09958DCE429BA1E5AD5D /* PrompterController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4778581613ABD61B322FD2C7 /* PrompterController.swift */; };
 		A763821583A5DA6AA089C8FD /* PrompterEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4D354C971CFEE966E74755A /* PrompterEngine.swift */; };
 		A88D507F75D95D46DC0948EA /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BF3343EFEFC16BB07378F2F /* AppDelegate.swift */; };
+		B80C0018F84FC03E0F607BF1 /* AppModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 982E91ACCFC61E5201FC81AE /* AppModel.swift */; };
 		D4B66D53B368B75007FF837C /* ScriptStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A5688AA83F5EC523B970EF6 /* ScriptStore.swift */; };
 		D884083AE566089C4EC046B8 /* main.swift in Sources */ = {isa = PBXBuildFile; fileRef = EEE0BB0C5C0B812DD77EC0EC /* main.swift */; };
 		F2AC760F997E4F6345A45A88 /* Preferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = B75A94A3351534CC0D23FACB /* Preferences.swift */; };
@@ -33,14 +38,19 @@
 		1219C807B08C21D984C98F80 /* NotchPromptTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = NotchPromptTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		2E3E1212EB9E6B49AAB5F04E /* NotchGeometry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotchGeometry.swift; sourceTree = "<group>"; };
 		39443222511EA86AD2D1F7D4 /* NotchPrompt.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = NotchPrompt.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		4778581613ABD61B322FD2C7 /* PrompterController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrompterController.swift; sourceTree = "<group>"; };
 		4F8880CBB16CF84B0C26ECE0 /* LayoutAndStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LayoutAndStoreTests.swift; sourceTree = "<group>"; };
 		6385A1D7DC577BAC8CDFA792 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		6A5688AA83F5EC523B970EF6 /* ScriptStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScriptStore.swift; sourceTree = "<group>"; };
 		6AF89F570F7DDDAC0A41F54B /* NotchPrompt.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = NotchPrompt.entitlements; sourceTree = "<group>"; };
 		6DA53B7286B1BBE1CCBF0130 /* GeometryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GeometryTests.swift; sourceTree = "<group>"; };
+		76765EBEE2E3643CCCFAA1C4 /* PrompterPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrompterPanel.swift; sourceTree = "<group>"; };
+		982E91ACCFC61E5201FC81AE /* AppModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppModel.swift; sourceTree = "<group>"; };
 		9BF3343EFEFC16BB07378F2F /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
+		AE29A1668671375559748B8E /* PrompterView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrompterView.swift; sourceTree = "<group>"; };
 		B75A94A3351534CC0D23FACB /* Preferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Preferences.swift; sourceTree = "<group>"; };
 		D41F6A621C5A0F2B9B1D401B /* EngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EngineTests.swift; sourceTree = "<group>"; };
+		DCC8DD49CCB3D2AA4263496F /* EditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EditorView.swift; sourceTree = "<group>"; };
 		ED5C6ECC7360ECC3F409693E /* TextLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextLayout.swift; sourceTree = "<group>"; };
 		EEE0BB0C5C0B812DD77EC0EC /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
 		F4D354C971CFEE966E74755A /* PrompterEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrompterEngine.swift; sourceTree = "<group>"; };
@@ -95,6 +105,18 @@
 			path = NotchPromptTests;
 			sourceTree = "<group>";
 		};
+		D5B048BC323EFCD6CAB0569C /* UI */ = {
+			isa = PBXGroup;
+			children = (
+				982E91ACCFC61E5201FC81AE /* AppModel.swift */,
+				DCC8DD49CCB3D2AA4263496F /* EditorView.swift */,
+				4778581613ABD61B322FD2C7 /* PrompterController.swift */,
+				76765EBEE2E3643CCCFAA1C4 /* PrompterPanel.swift */,
+				AE29A1668671375559748B8E /* PrompterView.swift */,
+			);
+			path = UI;
+			sourceTree = "<group>";
+		};
 		E23D65DB14A3462445AD9CFB /* Tests */ = {
 			isa = PBXGroup;
 			children = (
@@ -111,6 +133,7 @@
 				EEE0BB0C5C0B812DD77EC0EC /* main.swift */,
 				6AF89F570F7DDDAC0A41F54B /* NotchPrompt.entitlements */,
 				9335B0D4070B682A6B9AEBA9 /* Core */,
+				D5B048BC323EFCD6CAB0569C /* UI */,
 			);
 			path = NotchPrompt;
 			sourceTree = "<group>";
@@ -196,9 +219,14 @@
 			buildActionMask = 2147483647;
 			files = (
 				A88D507F75D95D46DC0948EA /* AppDelegate.swift in Sources */,
+				B80C0018F84FC03E0F607BF1 /* AppModel.swift in Sources */,
+				81653A25453FABFC8D2A8EA8 /* EditorView.swift in Sources */,
 				9007C9E4E260CA63BC1A2947 /* NotchGeometry.swift in Sources */,
 				F2AC760F997E4F6345A45A88 /* Preferences.swift in Sources */,
+				9CBE09958DCE429BA1E5AD5D /* PrompterController.swift in Sources */,
 				A763821583A5DA6AA089C8FD /* PrompterEngine.swift in Sources */,
+				71AFCD92B19FE1A9756A4A26 /* PrompterPanel.swift in Sources */,
+				9267595E5E9586B87B9E8C0A /* PrompterView.swift in Sources */,
 				D4B66D53B368B75007FF837C /* ScriptStore.swift in Sources */,
 				1B30A60788BA0C431DB5205D /* TextLayout.swift in Sources */,
 				D884083AE566089C4EC046B8 /* main.swift in Sources */,
