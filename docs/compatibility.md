@@ -19,11 +19,16 @@ Only one display was available: **Dell S2725QC 3840×2160 (looks like 1920×1080
 
 | Config | Placement | Panel window state | Focus stays in meeting | Hidden from capture | Click-to-pause / ± / hover (real input) | Relaunch keeps script |
 |---|---|---|---|---|---|---|
-| External notchless (Dell, macOS 27.0.1) | **Observed**: 340×130 pt, x=790 (= 960−170, centered), 30 pt below top (= menu bar height) | **Observed**: layer 25 (above menu bar), `sharingState = 0` (none) | **Untested** — desktop session was locked (`CGSSessionScreenIsLocked=1`), frontmost app read `loginwindow` | **Untested** — needs unlocked session + a real capture/meeting app | **Untested** | **Untested** (covered by unit round-trip only) |
+| External notchless (Dell, macOS 27.0.1) | **Observed**: 480×153 pt, x=720 (centered), y=0 — flush with the screen top, covering the menu-bar row | **Observed**: layer 25 (above menu bar), `sharingState = 0` (none) | **Untested** — desktop session was locked (`CGSSessionScreenIsLocked=1`), frontmost app read `loginwindow` | **Untested** — needs unlocked session + a real capture/meeting app | **Untested** | **Untested** (covered by unit round-trip only) |
 | Built-in notched MacBook (14"/16") | **Untested** (no notched Mac available) | Untested | Untested | Untested | Untested | Untested |
 | Notchless built-in / mirrored / mixed-DPI | Untested | Untested | Untested | Untested | Untested | Untested |
 
 `sharingState = 0` shows the app *requested* exclusion; it does **not** prove every capture path honours it. Apple's ScreenCaptureKit has been reported to ignore `NSWindow.sharingType = .none` on recent macOS releases, so "undetectable" must be confirmed per meeting app (Zoom, Meet, Teams, QuickTime).
+
+## Overlay v2 (2.md) — observed
+- Wrap-around layout: panel flush with screen top, 480 pt wide, header row = notch/menu-bar height with Edit (left) and Minimize (right) buttons beside the notch, text starts below it; hover grows it +48×+10 pt with text unmoved.
+- End of script: 5 s draining timer + pause button; unpaused → on a real run the panel collapsed to its pill (120×30) and left the screen ~5 s after the last line (**observed** via window list on the Dell). Pause-click path is unit-tested; real click **untested**.
+- Pop-out / minimize / hover animations and translucency: implemented, **not visually observed live** (locked session); layout checked via offscreen render only.
 
 ## To finish the acceptance run (≈5 min, unlocked desktop)
 1. `scripts/verify.sh` → expect `focus kept` and `sharing 0`.

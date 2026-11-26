@@ -100,4 +100,26 @@ final class EngineTests: XCTestCase {
         let e = makeEngine(); e.togglePause()
         XCTAssertFalse(e.isPaused)
     }
+
+    func testAutoCloseCountdownRunsFiveSeconds() {
+        let e = makeEngine(wpm: 120); e.start(); advance(e, 1000)
+        XCTAssertEqual(e.phase, .finished)
+        XCTAssertEqual(e.closeRemaining ?? -1, 5, accuracy: 0.01)
+        advance(e, 3)
+        XCTAssertEqual(e.closeRemaining ?? -1, 2, accuracy: 0.01)
+        XCTAssertFalse(e.autoCloseDue)
+        advance(e, 2.1)
+        XCTAssertTrue(e.autoCloseDue)
+    }
+
+    func testHoldOpenCancelsAutoClose() {
+        let e = makeEngine(wpm: 120); e.start(); advance(e, 1000); advance(e, 2)
+        e.holdOpen()
+        advance(e, 60)
+        XCTAssertFalse(e.autoCloseDue)
+        XCTAssertNil(e.closeRemaining)
+        XCTAssertEqual(e.phase, .finished)
+        e.replay()
+        XCTAssertFalse(e.autoCloseHeld)   // fresh run counts down again
+    }
 }

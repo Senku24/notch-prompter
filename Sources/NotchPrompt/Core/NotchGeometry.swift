@@ -1,46 +1,45 @@
 import CoreGraphics
 
-/// Pure geometry for anchoring the panel under the camera housing (or top center without one).
+/// Pure geometry for an overlay that hangs from the very top of the screen, wrapping the camera housing
+/// (or the menu-bar row on a notchless display) with text starting immediately below it.
 struct NotchGeometry: Equatable {
     var hasNotch: Bool
     /// Width of the camera housing (0 when none).
     var notchWidth: CGFloat
-    /// Height of the camera housing (0 when none).
-    var notchHeight: CGFloat
+    /// Height of the top row the overlay covers: the housing height, or the menu-bar height without a notch.
+    var headerHeight: CGFloat
     /// Horizontal center of the housing / top center, in screen coordinates.
     var centerX: CGFloat
-    /// Screen y of the top edge the panel hangs from.
+    /// Screen y of the screen's top edge (the overlay is flush with it).
     var topY: CGFloat
 
-    static let collapsedPillSize = CGSize(width: 120, height: 6)
+    static let collapsedPillWidth: CGFloat = 120
 
     init(screenFrame: CGRect, visibleFrame: CGRect, safeAreaTop: CGFloat,
          auxiliaryTopLeft: CGRect?, auxiliaryTopRight: CGRect?) {
+        topY = screenFrame.maxY
         if safeAreaTop > 0, let l = auxiliaryTopLeft, let r = auxiliaryTopRight {
             hasNotch = true
-            notchHeight = safeAreaTop
+            headerHeight = safeAreaTop
             notchWidth = max(r.minX - l.maxX, 0)
             centerX = (l.maxX + r.minX) / 2
-            topY = screenFrame.maxY
         } else {
             hasNotch = false
-            notchHeight = 0
+            headerHeight = max(screenFrame.maxY - visibleFrame.maxY, 24)   // menu bar row
             notchWidth = 0
             centerX = screenFrame.midX
-            topY = visibleFrame.maxY      // just below the menu bar
         }
     }
 
-    /// Fully expanded panel: full-width body hanging from `topY`; the first `notchHeight` points are the housing.
-    func expandedFrame(panelWidth: CGFloat, bodyHeight: CGFloat) -> CGRect {
-        let h = notchHeight + bodyHeight
-        return CGRect(x: centerX - panelWidth / 2, y: topY - h, width: panelWidth, height: h)
+    /// Top-anchored, horizontally centered frame: header row + body.
+    func frame(width: CGFloat, bodyHeight: CGFloat) -> CGRect {
+        let h = headerHeight + bodyHeight
+        return CGRect(x: centerX - width / 2, y: topY - h, width: width, height: h)
     }
 
-    /// Frame the expansion animation starts from: exactly the housing, or a small pill.
+    /// Frame the pop-out starts from / minimizes into: exactly the housing, or a small pill in the menu bar.
     var collapsedFrame: CGRect {
-        let w = hasNotch ? notchWidth : Self.collapsedPillSize.width
-        let h = hasNotch ? notchHeight : Self.collapsedPillSize.height
-        return CGRect(x: centerX - w / 2, y: topY - h, width: w, height: h)
+        let w = hasNotch ? notchWidth : Self.collapsedPillWidth
+        return CGRect(x: centerX - w / 2, y: topY - headerHeight, width: w, height: headerHeight)
     }
 }

@@ -6,20 +6,24 @@ final class PrompterViewModel: ObservableObject {
     @Published var geometry: NotchGeometry
     @Published var fontSize: CGFloat = 22
     @Published var reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-    var onClose: () -> Void = {}
+    /// Content fades in after the shell pops out, and out before it tucks back into the notch.
+    @Published var contentOpacity: Double = 0
+    var onMinimize: () -> Void = {}
+    var onEdit: () -> Void = {}
 
     init(geometry: NotchGeometry) { self.geometry = geometry }
 }
 
 enum PrompterMetrics {
-    static let width: CGFloat = 340
-    static let sideInset: CGFloat = 24
-    static var textWidth: CGFloat { width - sideInset * 2 }
+    static let width: CGFloat = 480
+    static let hoverGrowX: CGFloat = 48      // total extra width while hovered
+    static let hoverGrowY: CGFloat = 10      // extra height while hovered (text stays put)
+    static let textWidth: CGFloat = 340
     static let visibleLines = 3
     static let topPad: CGFloat = 8
     static let controlsHeight: CGFloat = 26
     static let gap: CGFloat = 8
-    static let bottomPad: CGFloat = 10
+    static let bottomPad: CGFloat = 12
     static func bodyHeight(lineHeight: CGFloat) -> CGFloat {
         topPad + CGFloat(visibleLines) * lineHeight + gap + controlsHeight + bottomPad
     }
@@ -56,13 +60,23 @@ struct PrompterView: View {
         let lh = vm.wrapped.lineHeight
         let body = PrompterMetrics.bodyHeight(lineHeight: lh)
         let g = vm.geometry
-        let shape = UnevenRoundedRectangle(bottomLeadingRadius: 24, bottomTrailingRadius: 24)
+        let shape = UnevenRoundedRectangle(bottomLeadingRadius: 30, bottomTrailingRadius: 30)
         ZStack(alignment: .top) {
-            // The camera housing itself (opaque, so it merges with the hardware).
-            Rectangle().fill(.black).frame(width: g.notchWidth, height: g.notchHeight)
+            // Translucent glass that wraps the notch and the bar area beside it.
+            ZStack {
+                VisualEffectBlur()
+                Color.black.opacity(0.38)
+            }
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(.white.opacity(0.10), lineWidth: 0.5))
+
+            // The housing itself, opaque so it merges with the hardware.
+            if g.hasNotch {
+                Rectangle().fill(.black).frame(width: g.notchWidth, height: g.headerHeight)
+            }
 
             VStack(spacing: 0) {
-                Color.clear.frame(height: g.notchHeight)
+                header(g)
                 VStack(spacing: PrompterMetrics.gap) {
                     linesView(lineHeight: lh)
                         .contentShape(Rectangle())
@@ -70,20 +84,26 @@ struct PrompterView: View {
                     footer
                 }
                 .padding(.top, PrompterMetrics.topPad)
-                .padding(.bottom, PrompterMetrics.bottomPad)
-                .frame(width: PrompterMetrics.width, height: body)
-                .background {
-                    ZStack {
-                        VisualEffectBlur()
-                        Color.black.opacity(0.58)
-                    }
-                    .clipShape(shape)
-                    .overlay(shape.strokeBorder(.white.opacity(0.10), lineWidth: 0.5))
-                }
+                .frame(width: PrompterMetrics.width, height: body, alignment: .top)
             }
+            .frame(width: PrompterMetrics.width, height: g.headerHeight + body, alignment: .top)
+            .opacity(vm.contentOpacity)
         }
-        .frame(width: PrompterMetrics.width, height: g.notchHeight + body, alignment: .top)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .preferredColorScheme(.dark)
+    }
+
+    /// Buttons live in the "ears" beside the notch: edit on the left, minimize on the right.
+    private func header(_ g: NotchGeometry) -> some View {
+        HStack(spacing: 0) {
+            glassButton("square.and.pencil", help: "Back to editing", size: 24) { vm.onEdit() }
+            Spacer(minLength: g.hasNotch ? g.notchWidth + 24 : 0)
+            glassButton("minus", help: "Minimize into the notch", size: 24) { vm.onMinimize() }
+        }
+        .padding(.horizontal, 26)
+        .frame(width: PrompterMetrics.width, height: g.headerHeight)
+        .opacity(engine.isHovering ? 1 : 0.55)
+        .animation(.easeOut(duration: 0.15), value: engine.isHovering)
     }
 
     // MARK: Lines
@@ -118,58 +138,85 @@ struct PrompterView: View {
         .accessibilityLabel("Teleprompter text")
     }
 
-    // MARK: Footer (progress at rest, controls on hover)
+    // MARK: Footer (progress at rest, controls on hover, countdown at the end)
 
-    private var footer: some View {
-        ZStack {
-            restingRow.opacity(engine.isHovering ? 0 : 1)
-            controls.opacity(engine.isHovering ? 1 : 0).allowsHitTesting(engine.isHovering)
+    @ViewBuilder private var footer: some View {
+        Group {
+            if engine.phase == .finished {
+                finishedRow
+            } else {
+                ZStack {
+                    restingRow.opacity(engine.isHovering ? 0 : 1)
+                    controls.opacity(engine.isHovering ? 1 : 0).allowsHitTesting(engine.isHovering)
+                }
+            }
         }
         .animation(.easeOut(duration: 0.15), value: engine.isHovering)
         .frame(width: PrompterMetrics.width, height: PrompterMetrics.controlsHeight)
     }
+
+    private var rowInset: CGFloat { (PrompterMetrics.width - PrompterMetrics.textWidth) / 2 }
 
     private var restingRow: some View {
         let total = max(engine.totalWeight, 1)
         let f = min(max(engine.progress / total, 0), 1)
         return HStack(spacing: 10) {
             statusGlyph
-            Capsule().fill(.white.opacity(0.12)).frame(height: 3)
-                .overlay(alignment: .leading) {
-                    GeometryReader { geo in
-                        Capsule().fill(Theme.barGradient).frame(width: max(3, geo.size.width * f))
-                    }
-                }
+            progressBar(f)
             Text("\(engine.baseWPM)")
                 .font(.system(size: 10, weight: .semibold, design: .rounded).monospacedDigit())
                 .foregroundStyle(.white.opacity(0.4))
-            if engine.phase == .finished { replayButton }
         }
-        .padding(.horizontal, PrompterMetrics.sideInset)
+        .padding(.horizontal, rowInset)
+    }
+
+    private func progressBar(_ f: Double) -> some View {
+        Capsule().fill(.white.opacity(0.12)).frame(height: 3)
+            .overlay(alignment: .leading) {
+                GeometryReader { geo in
+                    Capsule().fill(Theme.barGradient).frame(width: max(3, geo.size.width * f))
+                }
+            }
+    }
+
+    /// Script finished: a draining 5 s timer with a pause button; pausing keeps the overlay open.
+    private var finishedRow: some View {
+        HStack(spacing: 10) {
+            if let r = engine.closeRemaining {
+                Image(systemName: "checkmark").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.glow)
+                progressBar(r / Speed.autoCloseDelay)
+                Text("\(Int(r.rounded(.up)))s")
+                    .font(.system(size: 11, weight: .semibold, design: .rounded).monospacedDigit())
+                    .foregroundStyle(.white.opacity(0.7)).frame(minWidth: 22, alignment: .trailing)
+                glassButton("pause.fill", help: "Keep open", size: 22) { engine.holdOpen() }
+            } else {
+                Label("Done", systemImage: "checkmark")
+                    .font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.glow)
+                Spacer()
+                replayButton
+            }
+        }
+        .padding(.horizontal, rowInset)
     }
 
     private var controls: some View {
         HStack(spacing: 10) {
-            glassButton("minus", help: "Slower (−10 wpm)") { engine.adjustSpeed(by: -Speed.step) }
+            glassButton("minus", help: "Slower (−10 wpm)", size: 22) { engine.adjustSpeed(by: -Speed.step) }
             Text("\(engine.baseWPM) wpm")
                 .font(.system(size: 12, weight: .semibold, design: .rounded).monospacedDigit())
                 .foregroundStyle(.white.opacity(0.85))
                 .frame(minWidth: 62)
-            glassButton("plus", help: "Faster (+10 wpm)") { engine.adjustSpeed(by: Speed.step) }
+            glassButton("plus", help: "Faster (+10 wpm)", size: 22) { engine.adjustSpeed(by: Speed.step) }
             Spacer(minLength: 4)
-            if engine.phase == .finished { replayButton }
-            else if engine.isPaused { Text("Paused").font(.system(size: 11, weight: .semibold)).foregroundStyle(.orange) }
+            if engine.isPaused { Text("Paused").font(.system(size: 11, weight: .semibold)).foregroundStyle(.orange) }
             else { Text("½ speed").font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.glow.opacity(0.9)) }
-            glassButton("xmark", help: "Hide prompter") { vm.onClose() }
         }
-        .padding(.horizontal, PrompterMetrics.sideInset)
+        .padding(.horizontal, rowInset)
     }
 
     @ViewBuilder private var statusGlyph: some View {
         if engine.isPaused {
             Image(systemName: "pause.fill").font(.system(size: 9, weight: .bold)).foregroundStyle(.orange)
-        } else if engine.phase == .finished {
-            Image(systemName: "checkmark").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.glow)
         } else {
             Image(systemName: "play.fill").font(.system(size: 8)).foregroundStyle(.white.opacity(0.35))
         }
@@ -184,12 +231,12 @@ struct PrompterView: View {
         .buttonStyle(.plain)
     }
 
-    private func glassButton(_ symbol: String, help: String, action: @escaping () -> Void) -> some View {
+    private func glassButton(_ symbol: String, help: String, size: CGFloat, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: 9, weight: .bold))
                 .foregroundStyle(.white.opacity(0.9))
-                .frame(width: 22, height: 22)
+                .frame(width: size, height: size)
                 .background(Circle().fill(.white.opacity(0.12)))
                 .overlay(Circle().strokeBorder(.white.opacity(0.12), lineWidth: 0.5))
                 .contentShape(Circle())

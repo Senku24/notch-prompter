@@ -17,6 +17,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         model = AppModel()
         controller = PrompterController(model: model)
         model.togglePrompter = { [weak self] in self?.togglePrompter() }
+        controller.onEdit = { [weak self] in self?.showEditor() }
         buildStatusItem()
 
         // Debug/verification flags: `-autoStart YES` shows the panel without any window or activation.

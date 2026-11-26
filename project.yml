@@ -50,5 +50,10 @@ schemes:
       targets:
         NotchPrompt: all
         NotchPromptTests: [test]
+    run:
+      environmentVariables:
+        OS_ACTIVITY_MODE: disable   # silence system-service log noise (linkd/intents) in the Xcode console
     test:
       targets: [NotchPromptTests]
+      environmentVariables:
+        OS_ACTIVITY_MODE: disable

@@ -4,6 +4,7 @@ import Combine
 enum Speed {
     static let range = 60...240
     static let step = 10
+    static let autoCloseDelay = 5.0
     static let `default` = 140
     static let hoverFactor = 0.5
     static func clamp(_ wpm: Int) -> Int { min(max(wpm, range.lowerBound), range.upperBound) }
@@ -29,9 +30,14 @@ final class PrompterEngine: ObservableObject {
     @Published private(set) var progress: Double = 0
     /// Weight (words) of each wrapped line.
     @Published private(set) var lineWeights: [Double] = []
+    /// Seconds left before the overlay minimizes itself after the script ends (nil when not counting down).
+    @Published private(set) var closeRemaining: Double?
+    /// True once the user pressed pause during the end countdown: the overlay stays put.
+    @Published private(set) var autoCloseHeld = false
 
     private let clock: () -> TimeInterval
     private var lastTick: TimeInterval = 0
+    private var finishedAt: TimeInterval = 0
 
     init(baseWPM: Int = Speed.default,
          clock: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }) {
@@ -80,15 +86,28 @@ final class PrompterEngine: ObservableObject {
         guard !lineWeights.isEmpty, totalWeight > 0 else { return }
         progress = 0
         isPaused = false
+        autoCloseHeld = false
+        closeRemaining = nil
         phase = .running
         lastTick = clock()
     }
+
+    /// Cancel the end-of-script auto-minimize and keep the overlay where it is.
+    func holdOpen() {
+        guard phase == .finished else { return }
+        autoCloseHeld = true
+        closeRemaining = nil
+    }
+
+    var autoCloseDue: Bool { phase == .finished && !autoCloseHeld && closeRemaining == 0 }
 
     func stop() {
         settle()
         phase = .idle
         isPaused = false
         isHovering = false
+        autoCloseHeld = false
+        closeRemaining = nil
         progress = 0
     }
 
@@ -122,6 +141,10 @@ final class PrompterEngine: ObservableObject {
     private func settle() {
         let now = clock()
         defer { lastTick = now }
+        if phase == .finished {
+            if !autoCloseHeld { closeRemaining = max(0, Speed.autoCloseDelay - (now - finishedAt)) }
+            return
+        }
         guard phase == .running, !isPaused else { return }
         let dt = max(0, now - lastTick)
         progress += dt * effectiveWPM / 60
@@ -131,5 +154,7 @@ final class PrompterEngine: ObservableObject {
     private func finish() {
         progress = totalWeight
         phase = .finished
+        finishedAt = clock()
+        closeRemaining = Speed.autoCloseDelay
     }
 }
