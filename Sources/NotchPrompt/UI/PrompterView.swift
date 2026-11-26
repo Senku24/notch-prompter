@@ -25,6 +25,29 @@ enum PrompterMetrics {
     }
 }
 
+/// Behind-window blur so the body is translucent but still legible over any content.
+struct VisualEffectBlur: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let v = NSVisualEffectView()
+        v.material = .hudWindow
+        v.blendingMode = .behindWindow
+        v.state = .active
+        v.appearance = NSAppearance(named: .vibrantDark)
+        return v
+    }
+    func updateNSView(_ v: NSVisualEffectView, context: Context) {}
+}
+
+enum Theme {
+    static let glow = Color(red: 0.35, green: 0.85, blue: 1.0)
+    static let readingTop = Color.white
+    static let readingBottom = Color(red: 0.80, green: 0.96, blue: 1.0)
+    static let barGradient = LinearGradient(
+        colors: [Color(red: 0.35, green: 0.85, blue: 1.0), Color(red: 0.65, green: 0.55, blue: 1.0),
+                 Color(red: 1.0, green: 0.45, blue: 0.75)],
+        startPoint: .leading, endPoint: .trailing)
+}
+
 struct PrompterView: View {
     @ObservedObject var vm: PrompterViewModel
     @ObservedObject var engine: PrompterEngine
@@ -33,8 +56,9 @@ struct PrompterView: View {
         let lh = vm.wrapped.lineHeight
         let body = PrompterMetrics.bodyHeight(lineHeight: lh)
         let g = vm.geometry
+        let shape = UnevenRoundedRectangle(bottomLeadingRadius: 24, bottomTrailingRadius: 24)
         ZStack(alignment: .top) {
-            // The camera housing itself, so the panel reads as an extension of it.
+            // The camera housing itself (opaque, so it merges with the hardware).
             Rectangle().fill(.black).frame(width: g.notchWidth, height: g.notchHeight)
 
             VStack(spacing: 0) {
@@ -43,13 +67,19 @@ struct PrompterView: View {
                     linesView(lineHeight: lh)
                         .contentShape(Rectangle())
                         .onTapGesture { engine.togglePause() }
-                    controls
+                    footer
                 }
                 .padding(.top, PrompterMetrics.topPad)
                 .padding(.bottom, PrompterMetrics.bottomPad)
                 .frame(width: PrompterMetrics.width, height: body)
-                .background(
-                    UnevenRoundedRectangle(bottomLeadingRadius: 22, bottomTrailingRadius: 22).fill(.black))
+                .background {
+                    ZStack {
+                        VisualEffectBlur()
+                        Color.black.opacity(0.58)
+                    }
+                    .clipShape(shape)
+                    .overlay(shape.strokeBorder(.white.opacity(0.10), lineWidth: 0.5))
+                }
             }
         }
         .frame(width: PrompterMetrics.width, height: g.notchHeight + body, alignment: .top)
@@ -64,15 +94,18 @@ struct PrompterView: View {
         let offset = vm.reduceMotion ? floor(pos) : pos
         let base = Int(floor(offset))
         let frac = offset - Double(base)
-        let alpha: [Double] = [0, 1, 0.5, 0.28, 0.12]   // index = slot + 1 (slot -1 is leaving)
+        let alpha: [Double] = [0, 1, 0.42, 0.2, 0.08]   // index = slot + 1 (slot -1 is leaving)
         return VStack(spacing: 0) {
             ForEach(0..<(PrompterMetrics.visibleLines + 1), id: \.self) { slot in
                 let idx = base + slot
                 let text = idx < lines.count ? lines[idx].text : ""
                 let o = alpha[slot + 1] * (1 - frac) + alpha[slot] * frac
+                let reading = max(0, (slot == 0 ? 1 - frac : (slot == 1 ? frac : 0)))
                 Text(text.isEmpty ? " " : text)
                     .font(Font(TextLayout.font(size: vm.fontSize)))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(LinearGradient(colors: [Theme.readingTop, Theme.readingBottom],
+                                                    startPoint: .top, endPoint: .bottom))
+                    .shadow(color: Theme.glow.opacity(0.55 * reading), radius: 7)
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
                     .frame(width: PrompterMetrics.textWidth, height: lh)
@@ -85,47 +118,80 @@ struct PrompterView: View {
         .accessibilityLabel("Teleprompter text")
     }
 
-    // MARK: Controls
+    // MARK: Footer (progress at rest, controls on hover)
 
-    private var controls: some View {
-        HStack(spacing: 10) {
-            roundButton("minus", help: "Slower (−10 wpm)") { engine.adjustSpeed(by: -Speed.step) }
-            Text("\(engine.baseWPM) wpm")
-                .font(.system(size: 12, weight: .medium, design: .rounded).monospacedDigit())
-                .foregroundStyle(.white.opacity(0.75))
-                .frame(minWidth: 62)
-            roundButton("plus", help: "Faster (+10 wpm)") { engine.adjustSpeed(by: Speed.step) }
-            Spacer(minLength: 4)
-            statusLabel
-            if engine.phase == .finished {
-                Button { engine.replay() } label: {
-                    Label("Replay", systemImage: "arrow.counterclockwise").font(.system(size: 12, weight: .semibold))
-                }
-                .buttonStyle(.plain).foregroundStyle(.white)
-            }
-            roundButton("xmark", help: "Hide prompter") { vm.onClose() }
+    private var footer: some View {
+        ZStack {
+            restingRow.opacity(engine.isHovering ? 0 : 1)
+            controls.opacity(engine.isHovering ? 1 : 0).allowsHitTesting(engine.isHovering)
         }
-        .padding(.horizontal, PrompterMetrics.sideInset)
+        .animation(.easeOut(duration: 0.15), value: engine.isHovering)
         .frame(width: PrompterMetrics.width, height: PrompterMetrics.controlsHeight)
     }
 
-    @ViewBuilder private var statusLabel: some View {
-        if engine.phase == .finished {
-            Text("Done").font(.system(size: 11)).foregroundStyle(.white.opacity(0.5))
-        } else if engine.isPaused {
-            Label("Paused", systemImage: "pause.fill").font(.system(size: 11)).foregroundStyle(.orange)
-        } else if engine.isHovering {
-            Text("½ speed").font(.system(size: 11)).foregroundStyle(.white.opacity(0.5))
+    private var restingRow: some View {
+        let total = max(engine.totalWeight, 1)
+        let f = min(max(engine.progress / total, 0), 1)
+        return HStack(spacing: 10) {
+            statusGlyph
+            Capsule().fill(.white.opacity(0.12)).frame(height: 3)
+                .overlay(alignment: .leading) {
+                    GeometryReader { geo in
+                        Capsule().fill(Theme.barGradient).frame(width: max(3, geo.size.width * f))
+                    }
+                }
+            Text("\(engine.baseWPM)")
+                .font(.system(size: 10, weight: .semibold, design: .rounded).monospacedDigit())
+                .foregroundStyle(.white.opacity(0.4))
+            if engine.phase == .finished { replayButton }
+        }
+        .padding(.horizontal, PrompterMetrics.sideInset)
+    }
+
+    private var controls: some View {
+        HStack(spacing: 10) {
+            glassButton("minus", help: "Slower (−10 wpm)") { engine.adjustSpeed(by: -Speed.step) }
+            Text("\(engine.baseWPM) wpm")
+                .font(.system(size: 12, weight: .semibold, design: .rounded).monospacedDigit())
+                .foregroundStyle(.white.opacity(0.85))
+                .frame(minWidth: 62)
+            glassButton("plus", help: "Faster (+10 wpm)") { engine.adjustSpeed(by: Speed.step) }
+            Spacer(minLength: 4)
+            if engine.phase == .finished { replayButton }
+            else if engine.isPaused { Text("Paused").font(.system(size: 11, weight: .semibold)).foregroundStyle(.orange) }
+            else { Text("½ speed").font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.glow.opacity(0.9)) }
+            glassButton("xmark", help: "Hide prompter") { vm.onClose() }
+        }
+        .padding(.horizontal, PrompterMetrics.sideInset)
+    }
+
+    @ViewBuilder private var statusGlyph: some View {
+        if engine.isPaused {
+            Image(systemName: "pause.fill").font(.system(size: 9, weight: .bold)).foregroundStyle(.orange)
+        } else if engine.phase == .finished {
+            Image(systemName: "checkmark").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.glow)
+        } else {
+            Image(systemName: "play.fill").font(.system(size: 8)).foregroundStyle(.white.opacity(0.35))
         }
     }
 
-    private func roundButton(_ symbol: String, help: String, action: @escaping () -> Void) -> some View {
+    private var replayButton: some View {
+        Button { engine.replay() } label: {
+            Label("Replay", systemImage: "arrow.counterclockwise")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(Theme.glow)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func glassButton(_ symbol: String, help: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 10, weight: .bold))
-                .foregroundStyle(.white)
+                .font(.system(size: 9, weight: .bold))
+                .foregroundStyle(.white.opacity(0.9))
                 .frame(width: 22, height: 22)
-                .background(Circle().fill(.white.opacity(0.16)))
+                .background(Circle().fill(.white.opacity(0.12)))
+                .overlay(Circle().strokeBorder(.white.opacity(0.12), lineWidth: 0.5))
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
