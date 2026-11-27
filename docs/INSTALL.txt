@@ -1,0 +1,22 @@
+NotchPrompt — beta
+
+INSTALL
+1. Drag NotchPrompt onto the Applications folder.
+2. Open Applications and launch NotchPrompt. It lives in the menu bar and pops out from the notch.
+3. Write or paste your script in the editor, then press Start.
+
+FIRST LAUNCH (beta builds are not notarized by Apple yet)
+macOS may say NotchPrompt "cannot be opened because Apple cannot check it" or "is damaged".
+  • System Settings → Privacy & Security → scroll to Security → "Open Anyway" next to NotchPrompt → confirm.
+  • Or in Terminal:   xattr -dr com.apple.quarantine /Applications/NotchPrompt.app
+
+VERIFY THE DOWNLOAD
+  shasum -a 256 NotchPrompt-*.dmg
+Compare the result with SHA256SUMS on the release page.
+
+PRIVACY
+No accounts, no network access, no screen-capture or camera permissions. Your script stays on this Mac in:
+  ~/Library/Containers/dev.notchprompt.NotchPrompt/Data/Library/Application Support/NotchPrompt/script.txt
+
+FEEDBACK
+https://github.com/Senku24/notch-prompter/issues

@@ -1,0 +1,38 @@
+name: Release
+
+# Push a tag like v0.9.0-beta.1 to build, test, package and publish a GitHub (pre)release.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Test, build, sign and package
+        # Without secrets this is an ad-hoc (unsigned-identity) beta build.
+        # Set the SIGN_IDENTITY repository secret to a Developer ID to sign with it.
+        env:
+          SIGN_IDENTITY: ${{ secrets.SIGN_IDENTITY }}
+        run: scripts/release.sh
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          PRE=""
+          [[ "$TAG" == *-* ]] && PRE="--prerelease"   # v0.9.0-beta.1 → pre-release
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* --title "NotchPrompt $TAG" --generate-notes $PRE
+          fi

@@ -39,6 +39,7 @@ NAME="NotchPrompt-$VERSION"
 echo "▸ Package"
 ditto -c -k --keepParent "$APP" "dist/$NAME.zip"
 STAGE=$(mktemp -d); cp -R "$APP" "$STAGE/"; ln -s /Applications "$STAGE/Applications"
+cp docs/INSTALL.txt "$STAGE/READ ME FIRST.txt"
 hdiutil create -quiet -volname "NotchPrompt $VERSION" -srcfolder "$STAGE" -ov -format UDZO "dist/$NAME.dmg"
 [ "$ID" != "-" ] && codesign --force --sign "$ID" --timestamp "dist/$NAME.dmg"
 
@@ -51,4 +52,5 @@ fi
 
 (cd dist && shasum -a 256 *.zip *.dmg > SHA256SUMS)
 echo "✓ $NAME (build $BUILD) → dist/"; cat dist/SHA256SUMS
-[ "$ID" = "-" ] && echo "⚠ ad-hoc signed: not notarized. Set SIGN_IDENTITY (Developer ID) + NOTARY_PROFILE for public distribution."
+[ "$ID" = "-" ] && echo "⚠ ad-hoc signed: not notarized (beta). Users will need the first-launch steps in INSTALL.txt."
+exit 0
