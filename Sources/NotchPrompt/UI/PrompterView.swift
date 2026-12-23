@@ -1,35 +1,152 @@
+import AppKit
+import Observation
 import SwiftUI
 
-@MainActor
-final class PrompterViewModel: ObservableObject {
-    @Published var wrapped = WrappedScript(lines: [], lineHeight: 28)
-    @Published var geometry: NotchGeometry
-    @Published var fontSize: CGFloat = 22
-    @Published var reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-    /// Content fades in after the shell pops out, and out before it tucks back into the notch.
-    @Published var contentOpacity: Double = 0
-    var onMinimize: () -> Void = {}
-    var onEdit: () -> Void = {}
+enum PrompterMetrics {
+    static let sideInset: CGFloat = 56
+    static let hoverGrow = CGSize(width: 24, height: 6)
+    static let topPad: CGFloat = 8
+    static let footerHeight: CGFloat = 26
+    static let gap: CGFloat = 8
+    static let bottomPad: CGFloat = 12
+    static let radius: CGFloat = 28
+    static let flare: CGFloat = 10
+    /// Room around the shell inside its window for the flares, hover growth and shadow.
+    static let margin = CGSize(width: 36, height: 34)
+
+    static func textWidth(_ width: CGFloat) -> CGFloat { width - 2 * sideInset }
+    static func bodyHeight(lines: Int, lineHeight: CGFloat) -> CGFloat {
+        topPad + CGFloat(lines) * lineHeight + gap + footerHeight + bottomPad
+    }
+}
+
+enum Theme {
+    static let glow = Color(red: 0.35, green: 0.85, blue: 1.0)
+    static let gradient = LinearGradient(
+        colors: [Color(red: 0.35, green: 0.85, blue: 1.0), Color(red: 0.65, green: 0.55, blue: 1.0), Color(red: 1.0, green: 0.45, blue: 0.75)],
+        startPoint: .leading, endPoint: .trailing)
+
+    static func clock(_ seconds: Double) -> String {
+        let s = Int(seconds.rounded(.up))
+        return String(format: "%d:%02d", s / 60, s % 60)
+    }
+}
+
+/// What the overlay is showing right now. The controller writes it, the view draws it.
+@MainActor @Observable
+final class PrompterState {
+    var geometry: NotchGeometry
+    var wrapped = WrappedScript(lines: [], lineHeight: 28)
+    /// Out of the notch, or tucked into it.
+    var isOpen = false
+    var showsContent = false
+    /// Which line is in the reading slot; fractional while lines change over.
+    var position: Double = 0
+    var isHovering = false
+    /// The light along the shell's edge: how far it is drawn, and how visible it is.
+    var edge: CGFloat = 0
+    var edgeOpacity: Double = 0
+    /// A short confirmation for changes made with the keyboard.
+    var flash: String?
+    var reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
 
     init(geometry: NotchGeometry) { self.geometry = geometry }
 }
 
-enum PrompterMetrics {
-    static let width: CGFloat = 480
-    static let hoverGrowX: CGFloat = 48      // total extra width while hovered
-    static let hoverGrowY: CGFloat = 10      // extra height while hovered (text stays put)
-    static let textWidth: CGFloat = 340
-    static let visibleLines = 3
-    static let topPad: CGFloat = 8
-    static let controlsHeight: CGFloat = 26
-    static let gap: CGFloat = 8
-    static let bottomPad: CGFloat = 12
-    static func bodyHeight(lineHeight: CGFloat) -> CGFloat {
-        topPad + CGFloat(visibleLines) * lineHeight + gap + controlsHeight + bottomPad
+/// Everything the overlay's controls can ask for.
+struct PrompterActions {
+    var edit, minimize, tapText, togglePause, slower, faster, back, forward, startOver, keepOpen, useTimer: () -> Void
+}
+
+struct PrompterView: View {
+    let model: AppModel
+    let state: PrompterState
+    let actions: PrompterActions
+
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        let g = state.geometry, width = model.width.points
+        let body = PrompterMetrics.bodyHeight(lines: model.lines, lineHeight: state.wrapped.lineHeight)
+        shell(resting: CGSize(width: width, height: g.headerHeight + body)) {
+            VStack(spacing: 0) {
+                PrompterHeader(title: g.hasNotch ? nil : model.selected?.title, geometry: g, isHovering: state.isHovering, actions: actions)
+                PrompterText(model: model, state: state)
+                    .padding(.top, PrompterMetrics.topPad)
+                    .contentShape(Rectangle())
+                    .onTapGesture(perform: actions.tapText)
+                PrompterFooter(model: model, state: state, actions: actions)
+                    .frame(width: PrompterMetrics.textWidth(width), height: PrompterMetrics.footerHeight)
+                    .padding(.top, PrompterMetrics.gap)
+            }
+            .frame(width: width, height: g.headerHeight + body, alignment: .top)
+            .opacity(state.showsContent ? 1 : 0)
+        }
+        .environment(\.colorScheme, .dark)
+    }
+
+    private func shell(resting: CGSize, @ViewBuilder content: () -> some View) -> some View {
+        let g = state.geometry, solid = reduceTransparency || contrast == .increased
+        let grow = state.isHovering && !state.reduceMotion ? PrompterMetrics.hoverGrow : .zero
+        let open = CGSize(width: resting.width + grow.width, height: resting.height + grow.height)
+        let still = state.reduceMotion        // with Reduce Motion the shell only fades
+        let size = state.isOpen || still ? open : g.tucked
+        let shape = NotchShape(width: size.width, height: size.height,
+                               radius: state.isOpen || still ? PrompterMetrics.radius : 9, flare: state.isOpen || still ? PrompterMetrics.flare : 4)
+        // Black where it meets the hardware, clearing into the chosen see-through amount below.
+        let header = g.headerHeight / max(resting.height, 1)
+        return ZStack(alignment: .top) {
+            ZStack {
+                if !solid { VisualEffectBlur() }
+                LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: header),
+                                       .init(color: .black.opacity(solid ? 1 : model.opacity), location: min(header + 0.22, 1))],
+                               startPoint: .top, endPoint: .bottom)
+            }
+            .frame(height: resting.height + PrompterMetrics.hoverGrow.height)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            content()
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .clipShape(shape)
+        .overlay {
+            ShellEdge(shape: shape, drawn: state.edge, light: state.edgeOpacity, outline: state.isOpen ? 1 : 0)
+                .allowsHitTesting(false).accessibilityHidden(true)
+        }
+        .compositingGroup()
+        .opacity(state.isOpen || !still ? 1 : 0)
     }
 }
 
-/// Behind-window blur so the body is translucent but still legible over any content.
+/// The hairline around the shell, and the light that runs along it to show time: drawn in by the countdown, drained at the end.
+private struct ShellEdge: View, Animatable {
+    var shape: NotchShape
+    var drawn: CGFloat
+    var light: Double
+    var outline: Double
+
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var animatableData: AnimatablePair<NotchShape.AnimatableData, AnimatablePair<Double, Double>> {
+        get { .init(shape.animatableData, .init(light, outline)) }
+        set { shape.animatableData = newValue.first; light = newValue.second.first; outline = newValue.second.second }
+    }
+
+    var body: some View {
+        var line = shape
+        line.outlineOnly = true
+        let strong = contrast == .increased
+        return ZStack {
+            line.stroke(.white.opacity(strong ? 0.7 : 0.1), lineWidth: strong ? 1.5 : 0.5).opacity(outline)
+            line.trim(from: 0.5 - drawn / 2, to: 0.5 + drawn / 2)
+                .stroke(strong ? AnyShapeStyle(.white) : AnyShapeStyle(Theme.gradient), style: .init(lineWidth: 2, lineCap: .round))
+                .opacity(light)
+        }
+    }
+}
+
+/// Behind-window blur, so the surface stays legible over any content.
 struct VisualEffectBlur: NSViewRepresentable {
     func makeNSView(context: Context) -> NSVisualEffectView {
         let v = NSVisualEffectView()
@@ -42,210 +159,276 @@ struct VisualEffectBlur: NSViewRepresentable {
     func updateNSView(_ v: NSVisualEffectView, context: Context) {}
 }
 
-enum Theme {
-    /// Glass: lower = more transparent.
-    static let glassTint = 0.16
-    static let blurOpacity = 0.85
-    static let glow = Color(red: 0.35, green: 0.85, blue: 1.0)
-    static let readingTop = Color.white
-    static let readingBottom = Color(red: 0.80, green: 0.96, blue: 1.0)
-    static let barGradient = LinearGradient(
-        colors: [Color(red: 0.35, green: 0.85, blue: 1.0), Color(red: 0.65, green: 0.55, blue: 1.0),
-                 Color(red: 1.0, green: 0.45, blue: 0.75)],
-        startPoint: .leading, endPoint: .trailing)
-}
+// MARK: - Header
 
-struct PrompterView: View {
-    @ObservedObject var vm: PrompterViewModel
-    @ObservedObject var engine: PrompterEngine
+/// The ears beside the notch: back to editing on the left, minimize on the right.
+private struct PrompterHeader: View {
+    let title: String?
+    let geometry: NotchGeometry
+    let isHovering: Bool
+    let actions: PrompterActions
 
     var body: some View {
-        let lh = vm.wrapped.lineHeight
-        let body = PrompterMetrics.bodyHeight(lineHeight: lh)
-        let g = vm.geometry
-        let shape = UnevenRoundedRectangle(bottomLeadingRadius: 30, bottomTrailingRadius: 30)
+        HStack(spacing: 10) {
+            RoundButton(symbol: "square.and.pencil", label: L.editScript, action: actions.edit)
+            Spacer(minLength: geometry.hasNotch ? geometry.notchWidth + 16 : 0)
+            RoundButton(symbol: "minus", label: L.minimize, action: actions.minimize)
+        }
+        .overlay {
+            if let title {
+                Text(title).font(.system(size: 11, weight: .medium)).foregroundStyle(.white.opacity(0.6))
+                    .lineLimit(1).truncationMode(.tail).padding(.horizontal, 40)
+            }
+        }
+        .padding(.horizontal, 22)
+        .frame(height: geometry.headerHeight)
+        .opacity(isHovering ? 1 : 0.6)
+        .animation(.easeOut(duration: 0.15), value: isHovering)
+    }
+}
+
+// MARK: - Text
+
+/// The reading area. Lines are placed by how far they are from the reading slot, so a change-over is one steady movement.
+private struct PrompterText: View {
+    let model: AppModel
+    let state: PrompterState
+
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var body: some View {
+        let lh = state.wrapped.lineHeight, count = model.lines, position = state.position, lines = state.wrapped.lines
+        let counting = model.engine.phase == .countdown
+        let first = Int(position.rounded(.down))
+        let last = min(first + count, lines.count - 1)
         ZStack(alignment: .top) {
-            // Translucent glass that wraps the notch and the bar area beside it.
-            ZStack {
-                VisualEffectBlur().opacity(Theme.blurOpacity)
-                Color.black.opacity(Theme.glassTint)
-            }
-            .clipShape(shape)
-            .overlay(shape.strokeBorder(.white.opacity(0.10), lineWidth: 0.5))
-
-            // The housing itself, opaque so it merges with the hardware.
-            if g.hasNotch {
-                Rectangle().fill(.black).frame(width: g.notchWidth, height: g.headerHeight)
-            }
-
-            VStack(spacing: 0) {
-                header(g)
-                VStack(spacing: PrompterMetrics.gap) {
-                    linesView(lineHeight: lh)
-                        .contentShape(Rectangle())
-                        .onTapGesture { engine.togglePause() }
-                    footer
-                }
-                .padding(.top, PrompterMetrics.topPad)
-                .frame(width: PrompterMetrics.width, height: body, alignment: .top)
-            }
-            .frame(width: PrompterMetrics.width, height: g.headerHeight + body, alignment: .top)
-            .opacity(vm.contentOpacity)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .preferredColorScheme(.dark)
-    }
-
-    /// Buttons live in the "ears" beside the notch: edit on the left, minimize on the right.
-    private func header(_ g: NotchGeometry) -> some View {
-        HStack(spacing: 0) {
-            glassButton("square.and.pencil", help: "Back to editing", size: 24) { vm.onEdit() }
-            Spacer(minLength: g.hasNotch ? g.notchWidth + 24 : 0)
-            glassButton("minus", help: "Minimize into the notch", size: 24) { vm.onMinimize() }
-        }
-        .padding(.horizontal, 26)
-        .frame(width: PrompterMetrics.width, height: g.headerHeight)
-        .opacity(engine.isHovering ? 1 : 0.55)
-        .animation(.easeOut(duration: 0.15), value: engine.isHovering)
-    }
-
-    // MARK: Lines
-
-    private func linesView(lineHeight lh: CGFloat) -> some View {
-        let lines = vm.wrapped.lines
-        let pos = engine.displayLinePosition
-        let offset = vm.reduceMotion ? floor(pos) : pos
-        let base = Int(floor(offset))
-        let frac = offset - Double(base)
-        let alpha: [Double] = [0, 1, 0.42, 0.2, 0.08]   // index = slot + 1 (slot -1 is leaving)
-        return VStack(spacing: 0) {
-            ForEach(0..<(PrompterMetrics.visibleLines + 1), id: \.self) { slot in
-                let idx = base + slot
-                let text = idx < lines.count ? lines[idx].text : ""
-                let o = alpha[slot + 1] * (1 - frac) + alpha[slot] * frac
-                let reading = max(0, (slot == 0 ? 1 - frac : (slot == 1 ? frac : 0)))
-                Text(text.isEmpty ? " " : text)
-                    .font(Font(TextLayout.font(size: vm.fontSize)))
-                    .foregroundStyle(LinearGradient(colors: [Theme.readingTop, Theme.readingBottom],
-                                                    startPoint: .top, endPoint: .bottom))
-                    .shadow(color: .black.opacity(0.55), radius: 2.5, y: 1)      // legibility over bright content
-                    .shadow(color: Theme.glow.opacity(0.55 * reading), radius: 7)
+            ForEach(Array(stride(from: first, through: last, by: 1)), id: \.self) { i in
+                let distance = Double(i) - position
+                line(i, lines[i])
+                    .font(Font(TextLayout.font(size: model.fontSize)))
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
-                    .frame(width: PrompterMetrics.textWidth, height: lh)
-                    .opacity(o)
+                    .shadow(color: .black.opacity(0.5), radius: 2, y: 1)
+                    .shadow(color: Theme.glow.opacity(contrast == .increased ? 0 : 0.45 * max(0, 1 - abs(distance))), radius: 7)
+                    .frame(height: lh)
+                    .opacity(opacity(distance, count) * (counting && i > first ? 0 : 1))
+                    .offset(y: distance * lh)
+            }
+            if counting, count > 1 {
+                Text("\(model.engine.countdown)")
+                    .font(.system(size: min(44, CGFloat(count - 1) * lh * 0.78), weight: .semibold, design: .rounded).monospacedDigit())
+                    .foregroundStyle(contrast == .increased ? AnyShapeStyle(.white) : AnyShapeStyle(Theme.glow))
+                    .id(model.engine.countdown)
+                    .transition(.opacity)
+                    .frame(height: CGFloat(count - 1) * lh)
+                    .offset(y: lh)
+                    .accessibilityLabel(L.startsIn(model.engine.countdown))
             }
         }
-        .offset(y: CGFloat(-frac) * lh)
-        .frame(width: PrompterMetrics.textWidth, height: CGFloat(PrompterMetrics.visibleLines) * lh, alignment: .top)
-        .clipped()
-        .accessibilityLabel("Teleprompter text")
-    }
-
-    // MARK: Footer (progress at rest, controls on hover, countdown at the end)
-
-    @ViewBuilder private var footer: some View {
-        Group {
-            if engine.phase == .finished {
-                finishedRow
-            } else {
-                ZStack {
-                    restingRow.opacity(engine.isHovering ? 0 : 1)
-                    controls.opacity(engine.isHovering ? 1 : 0).allowsHitTesting(engine.isHovering)
-                }
+        .animation(.easeOut(duration: 0.2), value: model.engine.countdown)
+        .foregroundStyle(.white)
+        .frame(width: PrompterMetrics.textWidth(model.width.points), height: CGFloat(count) * lh, alignment: .top)
+        // Lines leaving at the top dissolve instead of being cut off.
+        .mask(alignment: .bottom) {
+            VStack(spacing: 0) {
+                LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: PrompterMetrics.topPad)
+                Rectangle()
             }
+            .padding(.top, -PrompterMetrics.topPad).padding(.horizontal, -12)
         }
-        .animation(.easeOut(duration: 0.15), value: engine.isHovering)
-        .frame(width: PrompterMetrics.width, height: PrompterMetrics.controlsHeight)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(L.scriptText)
+        .accessibilityValue(lines.indices.contains(first) ? lines[first].text : "")
+        .accessibilityHint(L.clickPauses)
+        .accessibilityAddTraits(.isButton)
     }
 
-    private var rowInset: CGFloat { (PrompterMetrics.width - PrompterMetrics.textWidth) / 2 }
-
-    private var restingRow: some View {
-        let total = max(engine.totalWeight, 1)
-        let f = min(max(engine.progress / total, 0), 1)
-        return HStack(spacing: 10) {
-            statusGlyph
-            progressBar(f)
-            Text("\(engine.baseWPM)")
-                .font(.system(size: 10, weight: .semibold, design: .rounded).monospacedDigit())
-                .foregroundStyle(.white.opacity(0.4))
-        }
-        .padding(.horizontal, rowInset)
+    /// Bright in the reading slot, stepping down below it, gone above it.
+    private func opacity(_ d: Double, _ count: Int) -> Double {
+        if d < 0 { return max(0, 1 + d) }
+        let steps = contrast == .increased ? [1, 0.8, 0.75, 0.7, 0.7] : [1, 0.55, 0.34, 0.22, 0.15]
+        let i = min(Int(d), steps.count - 1), j = min(i + 1, steps.count - 1)
+        let base = steps[i] + (steps[j] - steps[i]) * (d - Double(i))
+        return base * min(1, max(0, Double(count) - d))       // the newest line fades in at the bottom
     }
 
-    private func progressBar(_ f: Double) -> some View {
-        Capsule().fill(.white.opacity(0.12)).frame(height: 3)
-            .overlay(alignment: .leading) {
-                GeometryReader { geo in
-                    Capsule().fill(Theme.barGradient).frame(width: max(3, geo.size.width * f))
-                }
+    /// While following a voice, words already spoken step back, so the next word is always easy to find.
+    private func line(_ i: Int, _ line: WrappedLine) -> Text {
+        guard model.engine.followsVoice, i == Int(model.engine.linePosition), line.words > 0 else { return Text(line.text) }
+        let spoken = Int((model.engine.linePosition - Double(i)) * line.weight + 0.5)
+        let words = line.text.split(separator: " ", omittingEmptySubsequences: false)
+        return Text(words.prefix(spoken).joined(separator: " ") + (spoken > 0 && spoken < words.count ? " " : "")).foregroundStyle(.white.opacity(0.45))
+            + Text(words.dropFirst(spoken).joined(separator: " "))
+    }
+}
+
+// MARK: - Footer
+
+private struct PrompterFooter: View {
+    let model: AppModel
+    let state: PrompterState
+    let actions: PrompterActions
+
+    private enum Mode: Hashable { case countdown, scrubbing, flash(String), voiceProblem(String), paused, finished, held, controls, reading }
+
+    private var mode: Mode {
+        let e = model.engine
+        switch e.phase {
+        case .countdown: return .countdown
+        case .finished: return e.autoCloseHeld ? .held : .finished
+        case .idle: return .reading
+        case .running:
+            if e.isScrubbing { return .scrubbing }
+            if let f = state.flash { return .flash(f) }
+            if e.isPaused { return .paused }
+            if e.followsVoice, model.voiceFollower.state.isProblem {
+                return .voiceProblem(model.voiceFollower.state == .microphoneDenied ? L.voiceDeniedShort : L.voiceFailedShort)
             }
+            return state.isHovering ? .controls : .reading
+        }
     }
 
-    /// Script finished: a draining 5 s timer with a pause button; pausing keeps the overlay open.
-    private var finishedRow: some View {
-        HStack(spacing: 10) {
-            if let r = engine.closeRemaining {
-                Image(systemName: "checkmark").font(.system(size: 9, weight: .bold)).foregroundStyle(Theme.glow)
-                progressBar(r / Speed.autoCloseDelay)
-                Text("\(Int(r.rounded(.up)))s")
-                    .font(.system(size: 11, weight: .semibold, design: .rounded).monospacedDigit())
-                    .foregroundStyle(.white.opacity(0.7)).frame(minWidth: 22, alignment: .trailing)
-                glassButton("pause.fill", help: "Keep open", size: 22) { engine.holdOpen() }
-            } else {
-                Label("Done", systemImage: "checkmark")
-                    .font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.glow)
+    var body: some View {
+        ZStack {
+            content.id(mode).transition(.opacity)
+        }
+        .font(.system(size: 11, weight: .medium).monospacedDigit())
+        .foregroundStyle(.white.opacity(0.75))
+        .animation(.easeOut(duration: 0.15), value: mode)
+    }
+
+    @ViewBuilder private var content: some View {
+        let e = model.engine
+        switch mode {
+        case .countdown:
+            HStack { Text(L.clickToStart); Spacer(); pace }
+        case .scrubbing:
+            HStack(spacing: 10) {
+                Image(systemName: "arrow.up.and.down").font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.glow)
+                Text(L.line(Int(state.position.rounded()) + 1, of: max(state.wrapped.lines.count, 1)))
+                ProgressBar(value: e.fraction)
+            }
+        case .flash(let text):
+            HStack(spacing: 10) { Text(text).foregroundStyle(.white); ProgressBar(value: e.fraction) }
+        case .voiceProblem(let text):
+            HStack(spacing: 8) {
+                Label(text, systemImage: "mic.slash.fill").foregroundStyle(.orange).lineLimit(1)
                 Spacer()
-                replayButton
+                PillButton(title: L.useTimer, prominent: true, action: actions.useTimer)
+            }
+        case .paused:
+            HStack(spacing: 8) {
+                Label(L.paused, systemImage: "pause.fill").foregroundStyle(.orange)
+                Spacer()
+                PillButton(title: L.startOver, action: actions.startOver)
+                PillButton(title: L.resume, prominent: true, action: actions.togglePause)
+            }
+        case .finished:
+            HStack(spacing: 8) {
+                Label(L.closesIn(Int((e.closeRemaining ?? 0).rounded(.up))), systemImage: "checkmark").foregroundStyle(Theme.glow)
+                Spacer()
+                PillButton(title: L.keepOpen, action: actions.keepOpen)
+                PillButton(title: L.replay, prominent: true, action: actions.startOver)
+            }
+        case .held:
+            HStack(spacing: 8) {
+                Label(L.done, systemImage: "checkmark").foregroundStyle(Theme.glow)
+                Spacer()
+                PillButton(title: L.close, action: actions.minimize)
+                PillButton(title: L.replay, prominent: true, action: actions.startOver)
+            }
+        case .controls:
+            HStack(spacing: 8) {
+                if e.followsVoice { voiceStatus } else {
+                    RoundButton(symbol: "minus", label: L.slower, action: actions.slower)
+                    Text(L.wpm(e.baseWPM)).foregroundStyle(.white).frame(minWidth: 52)
+                    RoundButton(symbol: "plus", label: L.faster, action: actions.faster)
+                }
+                Spacer(minLength: 0)
+                if !e.followsVoice { Text(L.halfSpeed).foregroundStyle(Theme.glow) }
+                Spacer(minLength: 0)
+                RoundButton(symbol: "chevron.up", label: L.back, action: actions.back)
+                RoundButton(symbol: "pause.fill", label: L.pause, action: actions.togglePause)
+                RoundButton(symbol: "chevron.down", label: L.forward, action: actions.forward)
+            }
+        case .reading:
+            HStack(spacing: 10) {
+                if e.followsVoice { voiceStatus }
+                ProgressBar(value: e.fraction)
+                if !e.followsVoice { Text(L.timeLeft(Theme.clock(e.secondsRemaining))).foregroundStyle(.white.opacity(0.6)) }
             }
         }
-        .padding(.horizontal, rowInset)
     }
 
-    private var controls: some View {
-        HStack(spacing: 10) {
-            glassButton("minus", help: "Slower (−10 wpm)", size: 22) { engine.adjustSpeed(by: -Speed.step) }
-            Text("\(engine.baseWPM) wpm")
-                .font(.system(size: 12, weight: .semibold, design: .rounded).monospacedDigit())
-                .foregroundStyle(.white.opacity(0.85))
-                .frame(minWidth: 62)
-            glassButton("plus", help: "Faster (+10 wpm)", size: 22) { engine.adjustSpeed(by: Speed.step) }
-            Spacer(minLength: 4)
-            if engine.isPaused { Text("Paused").font(.system(size: 11, weight: .semibold)).foregroundStyle(.orange) }
-            else { Text("½ speed").font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.glow.opacity(0.9)) }
-        }
-        .padding(.horizontal, rowInset)
+    @ViewBuilder private var pace: some View {
+        if model.engine.followsVoice { voiceStatus } else { Text(L.wpm(model.engine.baseWPM)) }
     }
 
-    @ViewBuilder private var statusGlyph: some View {
-        if engine.isPaused {
-            Image(systemName: "pause.fill").font(.system(size: 9, weight: .bold)).foregroundStyle(.orange)
-        } else {
-            Image(systemName: "play.fill").font(.system(size: 8)).foregroundStyle(.white.opacity(0.35))
+    @ViewBuilder private var voiceStatus: some View {
+        switch model.voiceFollower.state {
+        case .listening: Label(L.listening, systemImage: "mic.fill").foregroundStyle(Theme.glow)
+        case .downloading(let f): Label(L.voiceDownloading(Int(f * 100)), systemImage: "arrow.down.circle")
+        default: Label(L.voicePreparing, systemImage: "mic")
         }
     }
+}
 
-    private var replayButton: some View {
-        Button { engine.replay() } label: {
-            Label("Replay", systemImage: "arrow.counterclockwise")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(Theme.glow)
-        }
-        .buttonStyle(.plain)
+struct ProgressBar: View {
+    let value: Double
+    var body: some View {
+        Capsule().fill(.white.opacity(0.16))
+            .overlay(alignment: .leading) {
+                Capsule().fill(Theme.gradient).mask(alignment: .leading) { Rectangle().scaleEffect(x: value, anchor: .leading) }
+            }
+            .frame(height: 3)
+            .accessibilityElement()
+            .accessibilityLabel(L.scriptText)
+            .accessibilityValue(Text(value, format: .percent.precision(.fractionLength(0))))
     }
+}
 
-    private func glassButton(_ symbol: String, help: String, size: CGFloat, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 9, weight: .bold))
-                .foregroundStyle(.white.opacity(0.9))
-                .frame(width: size, height: size)
-                .background(Circle().fill(.white.opacity(0.12)))
-                .overlay(Circle().strokeBorder(.white.opacity(0.12), lineWidth: 0.5))
-                .contentShape(Circle())
-        }
-        .buttonStyle(.plain)
-        .help(help)
+// MARK: - Controls
+
+private struct RoundButton: View {
+    let symbol: String
+    let label: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(label, systemImage: symbol, action: action)
+            .labelStyle(.iconOnly)
+            .buttonStyle(OverlayButtonStyle(shape: Circle(), width: 24))
+            .help(label)
+    }
+}
+
+private struct PillButton: View {
+    let title: String
+    var prominent = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(title, action: action).buttonStyle(OverlayButtonStyle(shape: Capsule(), prominent: prominent))
+    }
+}
+
+private struct OverlayButtonStyle<S: Shape>: ButtonStyle {
+    let shape: S
+    var width: CGFloat?
+    var prominent = false
+    @State private var isHovering = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.system(size: width == nil ? 11 : 10, weight: .bold))
+            .foregroundStyle(prominent ? .black : .white)
+            .padding(.horizontal, width == nil ? 11 : 0)
+            .frame(width: width, height: 24)
+            .background(shape.fill(prominent ? AnyShapeStyle(Theme.glow) : AnyShapeStyle(.white.opacity(isHovering ? 0.28 : 0.15))))
+            .brightness(prominent && isHovering ? 0.12 : 0)
+            .scaleEffect(configuration.isPressed ? 0.94 : 1)
+            .animation(.easeOut(duration: 0.12), value: isHovering)
+            .contentShape(shape)
+            .onHover { isHovering = $0 }
     }
 }

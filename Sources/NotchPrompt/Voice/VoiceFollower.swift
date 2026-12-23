@@ -1,0 +1,278 @@
+import AVFoundation
+import Observation
+import Speech
+
+/// Listens while the prompter is reading and reports the words it heard. Off unless the user turns it on.
+/// Recognition runs on this Mac (SpeechAnalyzer, macOS 26 and later); audio and transcripts are never stored or sent anywhere.
+@MainActor @Observable
+final class VoiceFollower {
+    enum State: Equatable {
+        case idle
+        case needsNewerSystem
+        case unsupportedLanguage
+        case microphoneDenied
+        case preparing
+        case downloading(Double)
+        case ready
+        case listening
+        case failed(String)
+
+        var isProblem: Bool {
+            switch self {
+            case .needsNewerSystem, .unsupportedLanguage, .microphoneDenied, .failed: true
+            default: false
+            }
+        }
+    }
+
+    private(set) var state: State = isSupported ? .idle : .needsNewerSystem
+    private(set) var languages: [Locale] = []
+    /// The latest words heard, oldest first.
+    @ObservationIgnored var onHeard: ([String]) -> Void = { _ in }
+
+    @ObservationIgnored private var session: AnyObject?
+    @ObservationIgnored private var generation = 0
+
+    static var isSupported: Bool { if #available(macOS 26, *) { true } else { false } }
+
+    /// Ask for the microphone if needed and make sure the language model is installed. Called when the user turns the feature on.
+    @discardableResult
+    func prepare(locale id: String?) async -> Bool {
+        guard #available(macOS 26, *) else { state = .needsNewerSystem; return false }
+        generation += 1
+        let mine = generation
+        state = .preparing
+        if languages.isEmpty { languages = await Recognizer.languages() }
+        guard await AVCaptureDevice.requestAccess(for: .audio) else {
+            if mine == generation { state = .microphoneDenied }
+            return false
+        }
+        guard let recognizer = await Recognizer(locale: id.map(Locale.init(identifier:)) ?? .current) else {
+            if mine == generation { state = .unsupportedLanguage }
+            return false
+        }
+        do {
+            try await recognizer.install { [weak self] fraction in
+                Task { @MainActor in if let self, mine == self.generation { self.state = .downloading(fraction) } }
+            }
+            guard mine == generation else { return false }
+            state = .ready
+            return true
+        } catch {
+            if mine == generation { state = .failed(error.localizedDescription) }
+            return false
+        }
+    }
+
+    func start(locale id: String?, hints: [String]) async {
+        guard #available(macOS 26, *), await prepare(locale: id) else { return }
+        let mine = generation
+        guard let recognizer = await Recognizer(locale: id.map(Locale.init(identifier:)) ?? .current), mine == generation else { return }
+        do {
+            try await recognizer.start(hints: hints) { [weak self] words in
+                guard let self, mine == self.generation else { return }
+                self.onHeard(words)
+            } onFailure: { [weak self] message in
+                guard let self, mine == self.generation else { return }
+                self.stop()
+                self.state = .failed(message)
+            }
+            guard mine == generation else { recognizer.stop(); return }     // stopped while starting
+            session = recognizer
+            state = .listening
+        } catch {
+            recognizer.stop()
+            if mine == generation { state = .failed(error.localizedDescription) }
+        }
+    }
+
+    /// Releases the microphone straight away.
+    func stop() {
+        generation += 1
+        if #available(macOS 26, *) { (session as? Recognizer)?.stop() }
+        session = nil
+        switch state {
+        case .listening, .preparing, .downloading: state = .idle
+        default: break
+        }
+    }
+
+    /// The user moved the script by hand: forget what was heard before that.
+    func forget() { if #available(macOS 26, *) { (session as? Recognizer)?.forget() } }
+}
+
+/// One listening session: microphone → SpeechAnalyzer → words.
+@available(macOS 26, *)
+@MainActor
+private final class Recognizer {
+    private enum Module {
+        case speech(SpeechTranscriber), dictation(DictationTranscriber)
+        var module: any SpeechModule { switch self { case .speech(let m): m; case .dictation(let m): m } }
+    }
+
+    private let module: Module
+    private var analyzer: SpeechAnalyzer?
+    private var tasks: [Task<Void, Never>] = []
+    private var microphone: Microphone?
+    private var observer: NSObjectProtocol?
+    private var confirmed: [(word: String, time: Double)] = []
+    private var ignoreBefore = 0.0
+
+    static func languages() async -> [Locale] {
+        await (SpeechTranscriber.isAvailable ? SpeechTranscriber.supportedLocales : DictationTranscriber.supportedLocales)
+            .sorted { ($0.localizedName ?? "") < ($1.localizedName ?? "") }
+    }
+
+    init?(locale: Locale) async {
+        if SpeechTranscriber.isAvailable, let l = await SpeechTranscriber.supportedLocale(equivalentTo: locale) {
+            module = .speech(SpeechTranscriber(locale: l, transcriptionOptions: [], reportingOptions: [.volatileResults, .fastResults],
+                                               attributeOptions: [.audioTimeRange]))
+        } else if let l = await DictationTranscriber.supportedLocale(equivalentTo: locale) {
+            module = .dictation(DictationTranscriber(locale: l, contentHints: [], transcriptionOptions: [],
+                                                     reportingOptions: [.volatileResults, .frequentFinalization], attributeOptions: [.audioTimeRange]))
+        } else { return nil }
+    }
+
+    /// The system downloads the language model if it isn't there yet; the app itself makes no network requests.
+    func install(progress: @escaping @Sendable (Double) -> Void) async throws {
+        guard let request = try await AssetInventory.assetInstallationRequest(supporting: [module.module]) else { return }
+        progress(0)
+        let watch = request.progress.observe(\.fractionCompleted) { p, _ in progress(p.fractionCompleted) }
+        defer { watch.invalidate() }
+        try await request.downloadAndInstall()
+    }
+
+    func start(hints: [String], onHeard: @escaping @MainActor ([String]) -> Void, onFailure: @escaping @MainActor (String) -> Void) async throws {
+        let analyzer = SpeechAnalyzer(modules: [module.module], options: .init(priority: .userInitiated, modelRetention: .lingering))
+        self.analyzer = analyzer
+        if !hints.isEmpty {
+            let context = AnalysisContext()
+            context.contextualStrings[.general] = hints
+            try? await analyzer.setContext(context)
+        }
+        guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [module.module]) else { throw VoiceError.noAudioFormat }
+        let mic = try Microphone(format: format)
+        microphone = mic
+        listen(onHeard: onHeard, onFailure: onFailure)
+        try await analyzer.start(inputSequence: mic.stream)
+        try mic.start()
+        // AirPods in, AirPods out: pick up the new input instead of going silent.
+        observer = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: mic.engine, queue: .main) { [weak mic] _ in
+            MainActor.assumeIsolated { do { try mic?.restart() } catch { onFailure(error.localizedDescription) } }
+        }
+    }
+
+    private func listen(onHeard: @escaping @MainActor ([String]) -> Void, onFailure: @escaping @MainActor (String) -> Void) {
+        tasks.append(Task { [weak self, module] in
+            do {
+                switch module {
+                case .speech(let m):
+                    for try await r in m.results { self?.handle(r.text, final: r.range.end <= r.resultsFinalizationTime, onHeard) }
+                case .dictation(let m):
+                    for try await r in m.results { self?.handle(r.text, final: r.range.end <= r.resultsFinalizationTime, onHeard) }
+                }
+            } catch is CancellationError {
+            } catch { onFailure(error.localizedDescription) }
+        })
+    }
+
+    private func handle(_ text: AttributedString, final: Bool, _ onHeard: @MainActor ([String]) -> Void) {
+        var words: [(word: String, time: Double)] = []
+        for run in text.runs {
+            let time = run.audioTimeRange?.start.seconds ?? .infinity
+            guard time >= ignoreBefore else { continue }
+            words += ScriptMatcher.tokens(String(text[run.range].characters)).map { ($0, time) }
+        }
+        let all = confirmed + words
+        if final { confirmed = Array(all.suffix(ScriptMatcher.tail)) }
+        if !words.isEmpty { onHeard(all.suffix(ScriptMatcher.tail).map(\.word)) }
+    }
+
+    func forget() {
+        confirmed = []
+        ignoreBefore = microphone?.secondsHeard ?? 0
+    }
+
+    func stop() {
+        if let observer { NotificationCenter.default.removeObserver(observer) }
+        observer = nil
+        microphone?.stop()
+        microphone = nil
+        tasks.forEach { $0.cancel() }
+        tasks = []
+        if let analyzer { Task { await analyzer.cancelAndFinishNow() } }
+        analyzer = nil
+    }
+}
+
+private enum VoiceError: LocalizedError {
+    case noAudioFormat, noInput
+    var errorDescription: String? {
+        switch self {
+        case .noAudioFormat: L.voiceNoFormat
+        case .noInput: L.voiceNoInput
+        }
+    }
+}
+
+/// Microphone capture converted to the format the analyzer wants.
+@available(macOS 26, *)
+private final class Microphone: @unchecked Sendable {
+    let engine = AVAudioEngine()
+    let stream: AsyncStream<AnalyzerInput>
+    private let feed: AsyncStream<AnalyzerInput>.Continuation
+    private let format: AVAudioFormat
+    private let lock = NSLock()
+    private var frames: AVAudioFramePosition = 0
+
+    init(format: AVAudioFormat) throws {
+        self.format = format
+        (stream, feed) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(100))
+    }
+
+    var secondsHeard: Double { lock.withLock { Double(frames) / format.sampleRate } }
+
+    func start() throws {
+        let input = engine.inputNode
+        let source = input.outputFormat(forBus: 0)
+        guard source.sampleRate > 0, source.channelCount > 0,
+              let converter = AVAudioConverter(from: source, to: format) else { throw VoiceError.noInput }
+        input.installTap(onBus: 0, bufferSize: AVAudioFrameCount(source.sampleRate / 10), format: source) { [weak self] buffer, _ in
+            self?.push(buffer, converter)
+        }
+        engine.prepare()
+        try engine.start()
+    }
+
+    func restart() throws {
+        engine.inputNode.removeTap(onBus: 0)
+        engine.stop()
+        try start()
+    }
+
+    func stop() {
+        engine.inputNode.removeTap(onBus: 0)
+        engine.stop()
+        feed.finish()
+    }
+
+    private func push(_ buffer: AVAudioPCMBuffer, _ converter: AVAudioConverter) {
+        let capacity = AVAudioFrameCount(Double(buffer.frameLength) * format.sampleRate / buffer.format.sampleRate) + 32
+        guard let out = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: capacity) else { return }
+        var given = false
+        converter.convert(to: out, error: nil) { _, status in
+            if given { status.pointee = .noDataNow; return nil }
+            given = true
+            status.pointee = .haveData
+            return buffer
+        }
+        guard out.frameLength > 0 else { return }
+        lock.withLock { frames += AVAudioFramePosition(out.frameLength) }
+        feed.yield(AnalyzerInput(buffer: out))
+    }
+}
+
+extension Locale {
+    /// "English (United Kingdom)", in the user's own language.
+    var localizedName: String? { Locale.current.localizedString(forIdentifier: identifier) }
+}

@@ -2,127 +2,229 @@ import AppKit
 import SwiftUI
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelegate {
     private var model: AppModel!
     private var controller: PrompterController!
+    private let hotKeys = HotKeyCenter()
     private var statusItem: NSStatusItem!
-    private var editorWindow: NSWindow?
+    private var editor: NSWindow?
+    private var settings: NSWindow?
+    private var welcome: NSWindow?
+    /// Where the user was before opening a window here, so starting a script can hand focus straight back.
     private var previousApp: NSRunningApplication?
-    private let startItem = NSMenuItem()
-    private let launchItem = NSMenuItem()
-    private let showOnLaunchItem = NSMenuItem()
-    private let prefs = Preferences()
+
+    private static let website = "https://github.com/Senku24/notch-prompter"
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Unit tests host this app; keep the UI out of the way.
         if NSClassFromString("XCTestCase") != nil { return }
 
+        #if DEBUG
+        model = DebugSupport.model() ?? AppModel()
+        #else
         model = AppModel()
+        #endif
         controller = PrompterController(model: model)
-        model.togglePrompter = { [weak self] in self?.togglePrompter() }
+        model.togglePrompter = { [weak self] in self?.startOrMinimize() }
+        model.hidePrompter = { [weak self] in self?.controller.hide() }
+        model.showEditor = { [weak self] in self?.showEditor() }
+        model.checkHotKeys = { [weak self] in self?.checkHotKeys() }
+        model.suspendHotKeys = { [weak self] off in off ? self?.hotKeys.register([:], prompterVisible: false) : self?.registerHotKeys() }
         controller.onEdit = { [weak self] in self?.showEditor() }
+        controller.onVisibility = { [weak self] in self?.registerHotKeys() }
+        hotKeys.onAction = { [weak self] in self?.controller.perform($0, confirm: true) }
+        registerHotKeys()
+        NSApp.mainMenu = MainMenu.build(target: self)
         buildStatusItem()
 
         #if DEBUG
-        // Verification flag: `-autoStart YES` pops the overlay without any window or activation.
-        let forced = UserDefaults.standard.bool(forKey: "autoStart")
-        #else
-        let forced = false
+        if DebugSupport.run(model: model, controller: controller, app: self) { return }
         #endif
-
-        if (forced || prefs.showOnLaunch) && model.canStart {
-            // Pop out of the notch right away; the editor stays one click away (✎ on the overlay or the menu).
+        if !model.prefs.welcomed {
+            showWelcome()
+        } else if model.showOnLaunch, model.canStart {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in self?.controller.show() }
         } else {
             showEditor()
         }
     }
 
-    func applicationWillTerminate(_ notification: Notification) { model?.saveNow() }
+    func applicationWillTerminate(_ notification: Notification) {
+        controller?.hide()
+        model?.saveNow()
+    }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+    func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool { true }
 
-    /// Re-opening the app (Finder/Dock/Spotlight) brings the editor back.
+    /// Opening the app again (Finder, Dock, Spotlight) brings the editor back.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        showEditor()
+        if !flag { showEditor() }
         return true
     }
 
-    // MARK: Status item
+    // MARK: Shortcuts
+
+    private func registerHotKeys() { hotKeys.register(model.hotKeys, prompterVisible: model.prompterVisible) }
+
+    /// Try every shortcut once, so Settings can say which ones are taken.
+    private func checkHotKeys() {
+        hotKeys.register(model.hotKeys, prompterVisible: true)
+        model.unavailableHotKeys = hotKeys.unavailable
+        registerHotKeys()
+    }
+
+    // MARK: Menu bar item
 
     private func buildStatusItem() {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-        statusItem.button?.image = NSImage(systemSymbolName: "text.alignleft", accessibilityDescription: "NotchPrompt")
+        statusItem.button?.image = NSImage(systemSymbolName: "text.alignleft", accessibilityDescription: L.appName)
         let menu = NSMenu()
+        menu.autoenablesItems = false
         menu.delegate = self
-        startItem.target = self
-        startItem.action = #selector(menuToggle)
-        menu.addItem(startItem)
-        let edit = NSMenuItem(title: "Open Editor…", action: #selector(menuEditor), keyEquivalent: ",")
-        edit.target = self
-        menu.addItem(edit)
-        menu.addItem(.separator())
-        showOnLaunchItem.title = "Pop Out at Launch"
-        showOnLaunchItem.target = self
-        showOnLaunchItem.action = #selector(menuShowOnLaunch)
-        menu.addItem(showOnLaunchItem)
-        launchItem.title = "Launch at Login"
-        launchItem.target = self
-        launchItem.action = #selector(menuLaunchAtLogin)
-        menu.addItem(launchItem)
-        menu.addItem(.separator())
-        let about = NSMenuItem(title: "About NotchPrompt", action: #selector(menuAbout), keyEquivalent: "")
-        about.target = self
-        menu.addItem(about)
-        let quit = NSMenuItem(title: "Quit NotchPrompt", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
-        menu.addItem(quit)
         statusItem.menu = menu
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
-        startItem.title = model.prompterVisible ? "Minimize Prompter" : "Start Prompter"
-        startItem.isEnabled = model.prompterVisible || model.canStart
-        showOnLaunchItem.state = prefs.showOnLaunch ? .on : .off
-        launchItem.state = LaunchAtLogin.isEnabled ? .on : .off
+        menu.removeAllItems()
+        let e = model.engine, visible = model.prompterVisible
+        func add(_ title: String, _ hotKey: HotKeyAction? = nil, enabled: Bool = true, _ run: @escaping @MainActor () -> Void) {
+            let i = ActionItem(title: title, run: run)
+            i.isEnabled = enabled
+            if let k = hotKey.flatMap({ model.hotKeys[$0] })?.menuEquivalent { i.keyEquivalent = k.key; i.keyEquivalentModifierMask = k.mask }
+            menu.addItem(i)
+        }
+        add(visible ? L.minimizePrompter : e.canResume ? L.resumePrompter : L.startPrompter, .toggle, enabled: visible || model.canStart) { [weak self] in
+            self?.controller.toggle()
+        }
+        if visible {
+            add(e.isPaused ? L.resume : L.pause, .pause, enabled: e.phase == .running) { [weak self] in self?.controller.perform(.pause) }
+            for action in [HotKeyAction.slower, .faster] where !e.followsVoice {
+                add(action.title, action) { [weak self] in self?.controller.perform(action, confirm: true) }
+            }
+            for action in [HotKeyAction.back, .forward] {
+                add(action.title, action) { [weak self] in self?.controller.perform(action) }
+            }
+        }
+        if visible || e.canResume { add(L.startOver) { [weak self] in self?.controller.startOver() } }
+        menu.addItem(.separator())
+        add(L.openEditor) { [weak self] in self?.showEditor() }
+        let settings = ActionItem(title: L.settings) { [weak self] in self?.showSettings() }
+        settings.keyEquivalent = ","
+        menu.addItem(settings)
+        menu.addItem(.separator())
+        add(L.about) { [weak self] in self?.showAbout() }
+        let quit = ActionItem(title: L.quit) { NSApp.terminate(nil) }
+        quit.keyEquivalent = "q"
+        menu.addItem(quit)
     }
 
-    @objc private func menuToggle() { controller.toggle() }
-    @objc private func menuEditor() { showEditor() }
-    @objc private func menuShowOnLaunch() { prefs.showOnLaunch.toggle() }
-    @objc private func menuLaunchAtLogin() { LaunchAtLogin.set(!LaunchAtLogin.isEnabled) }
-    @objc private func menuAbout() {
+    // MARK: Windows
+
+    @objc func showEditor() {
+        if editor == nil {
+            let host = NSHostingController(rootView: EditorView(model: model))
+            host.sceneBridgingOptions = [.toolbars, .title]
+            let w = NSWindow(contentViewController: host)
+            w.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
+            w.setContentSize(NSSize(width: 900, height: 580))
+            w.title = L.appName
+            w.isReleasedWhenClosed = false
+            w.center()
+            w.setFrameAutosaveName("Editor2")
+            editor = w
+        }
+        present(editor!)
+    }
+
+    @objc func showSettings() {
+        if settings == nil { settings = makeSettingsWindow(model) }
+        present(settings!)
+    }
+
+    @objc func showWelcome() {
+        let w = welcome ?? NSWindow(contentViewController: NSHostingController(rootView: WelcomeView(model: model, write: { [weak self] in
+            self?.endWelcome()
+            if self?.model.library.scripts.isEmpty == true { self?.model.addScript() }
+            self?.showEditor()
+        }, practice: { [weak self] in
+            guard let self else { return }
+            if let known = model.library.scripts.first(where: { $0.name == L.practiceTitle }) { model.select(known.id) } else {
+                model.addScript(text: L.practiceScript, name: L.practiceTitle)
+            }
+            endWelcome()
+            controller.show(fromStart: true)
+        })))
+        w.styleMask = [.titled, .closable, .fullSizeContentView]
+        w.titleVisibility = .hidden
+        w.titlebarAppearsTransparent = true
+        w.title = L.welcomeMenu
+        w.isReleasedWhenClosed = false
+        w.isMovableByWindowBackground = true
+        if welcome == nil { w.center() }
+        welcome = w
+        present(w)
+    }
+
+    private func endWelcome() {
+        model.prefs.welcomed = true
+        welcome?.close()
+    }
+
+    @objc func showAbout() {
+        NSApp.setActivationPolicy(.regular)
         NSApp.activate()
-        NSApp.orderFrontStandardAboutPanel(options: [
-            .credits: NSAttributedString(string: "A local teleprompter that lives in your notch.\nNo accounts, no networking, no capture permissions.")
-        ])
+        NSApp.orderFrontStandardAboutPanel(options: [.credits: NSAttributedString(
+            string: L.aboutCredits, attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.secondaryLabelColor])])
     }
 
-    // MARK: Editor window
+    @objc func newScript() { showEditor(); model.addScript() }
+    @objc func importScript() {
+        showEditor()
+        DispatchQueue.main.async { NotificationCenter.default.post(name: .importScript, object: nil) }
+    }
+    @objc func openHelp() { open(Self.website + "#readme") }
+    @objc func openPrivacy() { open(Self.website + "/blob/main/PRIVACY.md") }
+    private func open(_ address: String) { if let url = URL(string: address) { NSWorkspace.shared.open(url) } }
 
-    private func showEditor() {
+    /// A Dock icon and a menu bar while there is a window to work in; only the menu bar item otherwise.
+    private func present(_ window: NSWindow) {
         let front = NSWorkspace.shared.frontmostApplication
         if front?.processIdentifier != ProcessInfo.processInfo.processIdentifier { previousApp = front }
-
-        if editorWindow == nil {
-            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 560, height: 520),
-                             styleMask: [.titled, .closable, .miniaturizable, .resizable],
-                             backing: .buffered, defer: false)
-            w.title = "NotchPrompt"
-            w.isReleasedWhenClosed = false
-            w.contentView = NSHostingView(rootView: EditorView(model: model, engine: model.engine))
-            w.center()
-            w.setFrameAutosaveName("EditorWindow")
-            editorWindow = w
-        }
+        window.delegate = self
+        NSApp.setActivationPolicy(.regular)
         NSApp.activate()
-        editorWindow?.makeKeyAndOrderFront(nil)
+        window.makeKeyAndOrderFront(nil)
     }
 
-    /// Starting hands focus straight back to the app the user was in (the meeting).
-    private func togglePrompter() {
-        let starting = !controller.isVisible
-        controller.toggle()
-        guard starting, controller.isVisible, let w = editorWindow, w.isKeyWindow else { return }
-        w.orderOut(nil)
-        previousApp?.activate()
+    func windowWillClose(_ notification: Notification) {
+        if notification.object as? NSWindow === welcome { model.prefs.welcomed = true }
+        DispatchQueue.main.async { [weak self] in self?.leaveDockIfIdle() }
     }
+
+    private func leaveDockIfIdle() {
+        let open = [editor, settings, welcome].contains { $0?.isVisible == true || $0?.isMiniaturized == true }
+        if !open { NSApp.setActivationPolicy(.accessory) }
+    }
+
+    /// Starting from the editor puts it away and returns to the app the user was in, usually the call.
+    private func startOrMinimize() {
+        let starting = !model.prompterVisible
+        controller.toggle()
+        guard starting, model.prompterVisible, let editor, editor.isKeyWindow else { return }
+        editor.orderOut(nil)
+        leaveDockIfIdle()
+        if let app = previousApp { NSApp.yieldActivation(to: app); app.activate() }
+    }
+}
+
+/// Menu item with its action attached.
+private final class ActionItem: NSMenuItem {
+    private let run: @MainActor () -> Void
+    init(title: String, run: @escaping @MainActor () -> Void) {
+        self.run = run
+        super.init(title: title, action: #selector(fire), keyEquivalent: "")
+        target = self
+    }
+    required init(coder: NSCoder) { fatalError("not used") }
+    @objc private func fire() { MainActor.assumeIsolated { run() } }
 }

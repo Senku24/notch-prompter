@@ -36,6 +36,26 @@ enum TextLayout {
         return WrappedScript(lines: lines, lineHeight: ceil(manager.defaultLineHeight(for: font)))
     }
 
+    /// The script as reading beats: every word, and one empty beat per blank line. Same scale as the engine's progress.
+    static func beats(_ s: String) -> [Substring] {
+        var paragraphs = s.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+        if paragraphs.last?.isEmpty == true { paragraphs.removeLast() }
+        return paragraphs.flatMap { p -> [Substring] in
+            let words = p.split(whereSeparator: \.isWhitespace)
+            return words.isEmpty ? [""] : words
+        }
+    }
+
+    /// Where a reading position ends up after an edit: the reader stays on the same word.
+    static func carry(_ position: Double, from old: String, to new: String) -> Double {
+        let a = beats(old), b = beats(new), here = Int(position)
+        let same = zip(a, b).prefix { $0 == $1 }.count
+        if same > here || same == a.count { return position }                       // the edit is further on
+        let tail = zip(a.dropFirst(same).reversed(), b.dropFirst(same).reversed()).prefix { $0 == $1 }.count
+        if a.count - tail <= here { return position + Double(b.count - a.count) }   // the edit is behind
+        return Double(same)                                                         // the word itself was edited
+    }
+
     static func wordCount(_ s: String) -> Int {
         s.split(whereSeparator: { $0.isWhitespace || $0.isNewline }).count
     }
