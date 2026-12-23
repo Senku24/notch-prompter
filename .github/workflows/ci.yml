@@ -1,11 +1,14 @@
 name: CI
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
 jobs:
   build-test:
-    runs-on: macos-15
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
       - run: brew install xcodegen
       - run: xcodegen generate
       - run: xcodebuild -project NotchPrompt.xcodeproj -scheme NotchPrompt -derivedDataPath build test -quiet
-      - run: xcodebuild -project NotchPrompt.xcodeproj -scheme NotchPrompt -configuration Release -derivedDataPath build/release CODE_SIGNING_ALLOWED=NO -quiet build
+      - run: SKIP_TESTS=1 scripts/release.sh

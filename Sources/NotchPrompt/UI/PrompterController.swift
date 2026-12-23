@@ -105,6 +105,7 @@ final class PrompterController {
         let start = engine.canResume && !fromStart ? engine.progress : 0
         engine.load(position: start)
         state.position = engine.readingPosition.rounded(.down)
+        showProgress()
         state.edge = 0
         state.edgeOpacity = 0
 
@@ -179,6 +180,7 @@ final class PrompterController {
         panel.contentView = host
         let link = host.displayLink(target: self, selector: #selector(frame(_:)))
         link.isPaused = true
+        link.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
         link.add(to: .main, forMode: .common)
         self.host = host
         self.link = link
@@ -309,6 +311,13 @@ final class PrompterController {
         link.isPaused = false
     }
 
+    /// Handed to the view in visible steps, so holding a line still costs next to nothing.
+    private func showProgress() {
+        let f = (engine.fraction * 600).rounded() / 600, left = Int(engine.secondsRemaining.rounded(.up))
+        if state.fraction != f { state.fraction = f }
+        if state.secondsLeft != left { state.secondsLeft = left }
+    }
+
     @objc private func frame(_ link: CADisplayLink) {
         let dt = lastFrame > 0 ? link.timestamp - lastFrame : 1 / 60
         lastFrame = link.timestamp
@@ -322,6 +331,8 @@ final class PrompterController {
             state.edge = left / Speed.autoCloseDelay
         }
 
+        showProgress()
+
         // Everything that moves the text (reading, stepping, letting go of a scroll) eases into place the same way.
         // Paused text rests on a whole line, even when the pause fell between two.
         let goal = scrubPosition ?? (engine.isPaused ? engine.readingPosition.rounded() : engine.readingPosition)
@@ -332,7 +343,7 @@ final class PrompterController {
         } else if abs(gap) < 0.002 {
             if gap != 0 { state.position = goal }
         } else {
-            state.position = scrubPosition != nil ? goal : state.position + gap * (1 - exp(-dt / 0.06))
+            state.position = scrubPosition != nil ? goal : state.position + gap * (1 - exp(-dt / (engine.followsVoice ? 0.12 : 0.06)))
         }
         if !engine.needsTicks, state.reduceMotion || state.position == goal { link.isPaused = true }
     }

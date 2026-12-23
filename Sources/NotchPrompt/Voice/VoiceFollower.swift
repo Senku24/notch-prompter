@@ -33,6 +33,13 @@ final class VoiceFollower {
     @ObservationIgnored private var session: AnyObject?
     @ObservationIgnored private var generation = 0
 
+    private static func microphoneAllowed() async -> Bool {
+        #if DEBUG
+        if UserDefaults.standard.string(forKey: "voiceFile") != nil { return true }
+        #endif
+        return await AVCaptureDevice.requestAccess(for: .audio)
+    }
+
     static var isSupported: Bool { if #available(macOS 26, *) { true } else { false } }
 
     /// Ask for the microphone if needed and make sure the language model is installed. Called when the user turns the feature on.
@@ -43,7 +50,7 @@ final class VoiceFollower {
         let mine = generation
         state = .preparing
         if languages.isEmpty { languages = await Recognizer.languages() }
-        guard await AVCaptureDevice.requestAccess(for: .audio) else {
+        guard await Self.microphoneAllowed() else {
             if mine == generation { state = .microphoneDenied }
             return false
         }
@@ -233,6 +240,9 @@ private final class Microphone: @unchecked Sendable {
     var secondsHeard: Double { lock.withLock { Double(frames) / format.sampleRate } }
 
     func start() throws {
+        #if DEBUG
+        if let path = UserDefaults.standard.string(forKey: "voiceFile") { return try play(path) }
+        #endif
         let input = engine.inputNode
         let source = input.outputFormat(forBus: 0)
         guard source.sampleRate > 0, source.channelCount > 0,
@@ -251,10 +261,28 @@ private final class Microphone: @unchecked Sendable {
     }
 
     func stop() {
-        engine.inputNode.removeTap(onBus: 0)
-        engine.stop()
+        #if DEBUG
+        playback?.cancel()
+        #endif
+        if engine.isRunning { engine.inputNode.removeTap(onBus: 0); engine.stop() }
         feed.finish()
     }
+
+    #if DEBUG
+    private var playback: Task<Void, Never>?
+    /// Development: a recording in place of the microphone, at normal speed.
+    private func play(_ path: String) throws {
+        let file = try AVAudioFile(forReading: URL(fileURLWithPath: path)), source = file.processingFormat
+        guard let converter = AVAudioConverter(from: source, to: format) else { throw VoiceError.noInput }
+        playback = Task { [weak self] in
+            while !Task.isCancelled, let b = AVAudioPCMBuffer(pcmFormat: source, frameCapacity: AVAudioFrameCount(source.sampleRate / 10)) {
+                if (try? file.read(into: b)) == nil || b.frameLength == 0 { b.frameLength = b.frameCapacity }     // then silence, as in a room
+                self?.push(b, converter)
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+        }
+    }
+    #endif
 
     private func push(_ buffer: AVAudioPCMBuffer, _ converter: AVAudioConverter) {
         let capacity = AVAudioFrameCount(Double(buffer.frameLength) * format.sampleRate / buffer.format.sampleRate) + 32

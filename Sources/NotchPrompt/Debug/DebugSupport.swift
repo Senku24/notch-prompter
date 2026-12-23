@@ -43,7 +43,18 @@ enum DebugSupport {
         func wait(_ s: Double) async { try? await Task.sleep(for: .seconds(s)) }
         func panel(_ name: String) { NSApp.windows.first { $0 is PrompterPanel }.map { save($0, out, name) } }
 
-        if part == "overlay" {
+        if part == "voice" {
+            m.voice = true
+            c.show()
+            NSApp.windows.forEach { $0.sharingType = .readOnly }
+            for i in 0..<40 {
+                await wait(1)
+                print(i, m.voiceFollower.state, m.engine.phase, "\(Int(m.engine.progress))/\(Int(m.engine.totalWeight))")
+                if i == 12 || i == 20 { panel("voice-\(i)") }
+                if m.engine.phase == .finished || m.engine.phase == .idle { break }
+            }
+            m.checkHotKeys(); print("shortcuts refused:", m.unavailableHotKeys.map(\.rawValue))
+        } else if part == "overlay" {
         c.show()
         NSApp.windows.forEach { $0.sharingType = .readOnly }      // so our own capture sees the panel
         for i in 0..<8 { await wait(0.06); panel("open-\(i)") }
@@ -61,6 +72,7 @@ enum DebugSupport {
         } else {
         app.showEditor(); app.showSettings(); app.showWelcome(); await wait(1.2)
         for w in NSApp.windows where w.isVisible {
+            NSApp.activate(ignoringOtherApps: true); w.makeKeyAndOrderFront(nil); await wait(0.4)      // active colours
             if w.frameAutosaveName == "Editor2" { save(w, out, "editor") }
             if w.title == L.welcomeMenu { save(w, out, "welcome") }
             guard let tabs = w.contentViewController as? NSTabViewController else { continue }

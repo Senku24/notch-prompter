@@ -7,6 +7,8 @@ struct ScriptInfo: Codable, Identifiable, Equatable, Hashable {
     var name: String?
     var firstLine = ""
     var words = 0
+    /// Words plus a pause for every blank line: what the length is worked out from.
+    var beats = 0
     /// Reading position, in words, so a script can be resumed after a relaunch.
     var position: Double = 0
     var modified = Date()
@@ -144,5 +146,6 @@ struct ScriptLibrary {
         let line = text.split(whereSeparator: \.isNewline).first { !$0.allSatisfy(\.isWhitespace) } ?? ""
         info.firstLine = String(line.trimmingCharacters(in: CharacterSet(charactersIn: "# ").union(.whitespaces)).prefix(60))
         info.words = TextLayout.wordCount(text)
+        info.beats = TextLayout.beats(text).count
     }
 }

@@ -67,7 +67,7 @@ private struct ScriptRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(script.title).lineLimit(1)
-            Text("\(L.words(script.words)) · \(Theme.clock(Double(script.words) * 60 / Double(wpm)))")
+            Text("\(L.words(script.words)) · \(Theme.clock(Double(script.beats) * 60 / Double(wpm)))")
                 .font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
         }
         .padding(.vertical, 2)

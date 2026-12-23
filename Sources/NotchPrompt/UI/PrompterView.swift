@@ -42,6 +42,8 @@ final class PrompterState {
     var showsContent = false
     /// Which line is in the reading slot; fractional while lines change over.
     var position: Double = 0
+    var fraction: Double = 0
+    var secondsLeft = 0
     var isHovering = false
     /// The light along the shell's edge: how far it is drawn, and how visible it is.
     var edge: CGFloat = 0
@@ -306,10 +308,10 @@ private struct PrompterFooter: View {
             HStack(spacing: 10) {
                 Image(systemName: "arrow.up.and.down").font(.system(size: 10, weight: .bold)).foregroundStyle(Theme.glow)
                 Text(L.line(Int(state.position.rounded()) + 1, of: max(state.wrapped.lines.count, 1)))
-                ProgressBar(value: e.fraction)
+                ProgressBar(value: state.fraction)
             }
         case .flash(let text):
-            HStack(spacing: 10) { Text(text).foregroundStyle(.white); ProgressBar(value: e.fraction) }
+            HStack(spacing: 10) { Text(text).foregroundStyle(.white); ProgressBar(value: state.fraction) }
         case .voiceProblem(let text):
             HStack(spacing: 8) {
                 Label(text, systemImage: "mic.slash.fill").foregroundStyle(.orange).lineLimit(1)
@@ -354,8 +356,8 @@ private struct PrompterFooter: View {
         case .reading:
             HStack(spacing: 10) {
                 if e.followsVoice { voiceStatus }
-                ProgressBar(value: e.fraction)
-                if !e.followsVoice { Text(L.timeLeft(Theme.clock(e.secondsRemaining))).foregroundStyle(.white.opacity(0.6)) }
+                ProgressBar(value: state.fraction)
+                if !e.followsVoice { Text(L.timeLeft(Theme.clock(Double(state.secondsLeft)))).foregroundStyle(.white.opacity(0.6)) }
             }
         }
     }

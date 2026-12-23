@@ -102,6 +102,11 @@ final class PrompterEngine {
     /// so the eyes rest on steady text instead of chasing a crawl.
     var readingPosition: Double {
         let p = linePosition, last = Double(max(lineWeights.count - 1, 0)), window = 0.14
+        if followsVoice {       // a line leaves only once all of its words were heard, and the text never waits between two lines
+            let line = p.rounded(.down), i = Int(line)
+            let isRead = i < lineWeights.count && (1 - (p - line)) * lineWeights[i] < 0.5
+            return min(isRead ? line + 1 : line, last)
+        }
         let boundary = p.rounded()
         guard boundary > 0, abs(p - boundary) < window else { return min(p.rounded(.down), last) }
         let t = (p - boundary + window) / (2 * window)

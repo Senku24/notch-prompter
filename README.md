@@ -5,116 +5,117 @@
 <h1 align="center">NotchPrompt</h1>
 
 <p align="center">
-  A private teleprompter that lives in your Mac's camera notch, so you can read your script while looking into the lens.
+  NotchPrompt is a native macOS teleprompter that puts your script just below the camera while your active app keeps keyboard focus.
 </p>
 
 <p align="center">
-  <a href="https://github.com/Senku24/notch-prompter/releases/latest">Download the latest beta</a> ·
-  <a href="docs/plan.md">Design plan</a> ·
-  <a href="docs/compatibility.md">Compatibility</a>
+  <a href="https://github.com/Senku24/notch-prompter/releases">Download</a> ·
+  <a href="PRIVACY.md">Privacy</a> ·
+  <a href="https://github.com/Senku24/notch-prompter/issues">GitHub Issues</a>
 </p>
 
----
-
-## About
-
-NotchPrompt is a local macOS menu-bar teleprompter for presenters, interviews and video calls. Your script scrolls in a small glass overlay that pops out of the camera notch (top-center on notchless displays), right where your eyes need to be for natural eye contact.
-
-The overlay never takes focus, so your meeting app keeps the keyboard and mouse while you read. It also asks macOS to exclude itself from screen sharing and recording. Everything stays on your Mac: no accounts, no network access and no camera or screen-capture permissions.
-
-## Features
-
-- **Reads from the notch.** The first readable line sits directly under the camera housing, and the panel wraps around the notch and menu bar. It repositions itself when displays or resolutions change.
-- **Pops in and out of the notch.** The panel animates out of the notch on Start and collapses back into it when minimized. Reduce Motion is respected.
-- **Never steals focus.** A non-activating panel that stays above the menu bar on every Space, so typing still lands in your meeting window.
-- **Hidden from screen sharing (requested).** The panel asks the window server to exclude it from capture. Do a test share first, because some capture paths on newer macOS versions may still show it (see [compatibility](docs/compatibility.md)).
-- **Speed that follows you.** Starts at about 140 words per minute and scrolls by measured, wrapped text. Hover to slow to half speed, use −/+ to change the base speed by 10 wpm (60 to 240), and click the text to pause or resume at the same spot.
-- **Calm ending.** At the end of the script a 5-second timer runs. Press pause to keep the overlay open (with Replay), or let it minimize back into the notch.
-- **Simple editor.** One plain-text script with font size and base speed, a word count and reading-time estimate, and a short screen-sharing tip on first use.
-- **Menu-bar controls.** Start or stop from the menu without activating the app, plus *Pop Out at Launch* (on by default; a blank script opens the editor instead), *Launch at Login* and *About*. Single instance only.
-- **Private by design.** App Sandbox with no network, capture or file entitlements. The script is saved atomically in Application Support and preferences in UserDefaults.
-
-## Screenshots
-
-_Screenshots of the running app are coming soon._
+<p align="center">
+  <img src="docs/images/reading.jpg" width="620" alt="A script below the MacBook notch with a progress bar and time left">
+</p>
 
 ## Install
 
-1. Download `NotchPrompt-<version>.dmg` from the [latest release](https://github.com/Senku24/notch-prompter/releases/latest).
-2. Drag NotchPrompt onto the Applications folder and launch it. It appears in the menu bar.
-3. Write or paste your script in the editor, then press **Start**.
+NotchPrompt runs on Apple silicon and Intel Macs with macOS 14 or later. Voice following requires macOS 26 or later and a supported language.
 
-Beta builds are not notarized by Apple yet. If macOS says the app can't be opened, go to **System Settings → Privacy & Security → Open Anyway**, or run:
+1. Download the DMG from [GitHub Releases](https://github.com/Senku24/notch-prompter/releases). Check the release notes for the build's signing status.
+2. Open the DMG, drag NotchPrompt to Applications and open it there. For an unsigned beta, see the [first launch instructions](docs/INSTALL.txt).
+3. Choose **Try the Practice Script** or **Write a Script**. You can always return to the editor from the NotchPrompt menu bar icon.
 
-```sh
-xattr -dr com.apple.quarantine /Applications/NotchPrompt.app
+To verify the download, run `shasum -a 256 NotchPrompt-*.dmg` in the download folder. Compare the result with the entry for your DMG in the release's `SHA256SUMS`.
+
+## Read a script
+
+Click **Start**. The prompter drops down from the MacBook notch, above your active app. On a display without a notch, it opens at the top center.
+
+- **Get ready.** A light traces the edge during the 3-2-1 countdown. Click the text to skip it. In Settings, choose 3 seconds, 5 seconds or Off.
+- **Read one line at a time.** Each line holds still as you read and moves up at the line break. The progress bar shows your place. Timed reading also shows the estimated time left.
+- **Adjust as you go.** Move the pointer over the text to show controls and slow timed reading to half speed. Click to pause or resume. Scroll with two fingers to move back or ahead.
+- **Pick up where you left off.** Minimize the prompter or quit the app. Each unfinished script keeps its place. Choose **Resume** or **Start Over** when you return.
+- **Finish.** The prompter closes five seconds after the last line. Choose **Keep Open** to leave it on screen or **Replay** to read again.
+
+## Scripts and settings
+
+<p align="center">
+  <img src="docs/images/editor.png" width="880" alt="Script library and editor with pace controls">
+</p>
+
+Write or paste a script, choose **File > Import**, or drag `.txt` or `.md` files into the editor. Imports are plain text copies. Search by title or contents, edit the title to rename a script, or right-click a script to duplicate or delete it. **Undo** is available briefly after deletion.
+
+Choose **Speed** to set 60 to 240 words per minute (140 by default). Choose **Duration** to set a target reading time. The editor calculates a speed within that range.
+
+Upgrading from 0.9 copies your existing script into the library and keeps the original `script.txt`.
+
+<p align="center">
+  <img src="docs/images/settings.png" width="500" alt="Prompter settings with a preview of the text and background">
+</p>
+
+Open **Settings** from the menu bar icon. In **General**, choose a display and countdown, open the app at login, or show the prompter when the app opens. In **Prompter**, preview the width, text size, background opacity and two to five lines of text.
+
+The prompter has VoiceOver labels and respects Reduce Motion, Reduce Transparency and Increase Contrast.
+
+## Keyboard shortcuts
+
+These shortcuts work while another app has focus. Only **Show or hide** stays active when the prompter is off screen. Change any shortcut in **Settings > Shortcuts**. No Accessibility permission is required.
+
+| Action | Default shortcut |
+| --- | --- |
+| Show or hide | Control-Command-P |
+| Pause or resume | Control-Command-Return |
+| Slower by 10 words per minute | Control-Command-Left Arrow |
+| Faster by 10 words per minute | Control-Command-Right Arrow |
+| Back one line | Control-Command-Up Arrow |
+| Forward one line | Control-Command-Down Arrow |
+
+## Voice following and privacy
+
+On macOS 26 or later, choose **Voice** in the editor or turn on **Follow my voice** in **Settings > Voice**. The prompter advances when it recognizes words from the script. It waits when you stop or go off script. It never moves backward on its own. Scroll back to repeat a line.
+
+Voice following is off by default. Turning it on requests microphone access. The microphone is active during the countdown and while the prompter listens, including gaps in speech. Pausing, minimizing or reaching the end turns it off.
+
+Apple's Speech framework recognizes speech on your Mac. macOS may download a language model the first time you use a language. NotchPrompt saves no audio or transcripts. It collects no data, has no network entitlement and uses no accounts, analytics or third-party code.
+
+Each script is a plain text file in the `Scripts` subfolder of this directory.
+
+```text
+~/Library/Containers/dev.notchprompt.NotchPrompt/Data/Library/Application Support/NotchPrompt
 ```
 
-Verify the download with `shasum -a 256 NotchPrompt-*.dmg` and compare it with `SHA256SUMS` on the release page. More detail is in [docs/INSTALL.txt](docs/INSTALL.txt).
+See the [privacy policy](PRIVACY.md) for storage and deletion details.
 
-**Requirements:** macOS 14 (Sonoma) or later, Apple silicon or Intel.
+## Screen sharing and recording
 
-## How to use
-
-| Action | What it does |
-|---|---|
-| Menu-bar icon → **Open Editor** | Write or paste your script, set font size and base speed |
-| **Start** (editor or menu bar) | The overlay pops out of the notch and starts scrolling |
-| Click the text | Pause or resume |
-| Hover over the overlay | Half speed, with a slight grow |
-| **−** / **+** | Base speed ±10 wpm (60 to 240) |
-| **✎** | Back to the editor |
-| Minimize button | Collapses the overlay back into the notch |
-| ⏸ during the end timer | Keeps the overlay open, with **Replay** |
-
-## Tech stack
-
-| Area | Choice |
-|---|---|
-| Language | Swift 5 |
-| UI | SwiftUI (editor and overlay content) and AppKit (`NSStatusItem`, non-activating `NSPanel`, `NSScreen` notch geometry) |
-| Project | Xcode project generated from `project.yml` with [XcodeGen](https://github.com/yonaskolb/XcodeGen) (the generated project is committed) |
-| Storage | Atomic file write in Application Support, UserDefaults for preferences |
-| Tests | XCTest for the prompter engine, notch geometry, text wrapping and storage |
-| CI and releases | GitHub Actions on macOS: build and test on every push, tagged builds publish a DMG, ZIP and checksums |
+NotchPrompt asks macOS to leave the prompter out of screen captures. Recent macOS versions and some sharing or recording apps can still show it. **Share a single window and test first.** Check what your audience sees before using a private script.
 
 ## Build from source
+
+Use Xcode with the macOS 26 SDK or later and XcodeGen. The generated Xcode project is also in the repository.
 
 ```sh
 git clone https://github.com/Senku24/notch-prompter.git
 cd notch-prompter
-open NotchPrompt.xcodeproj        # then Run in Xcode
+xcodegen generate
+xcodebuild -project NotchPrompt.xcodeproj -scheme NotchPrompt build
+xcodebuild -project NotchPrompt.xcodeproj -scheme NotchPrompt test
 ```
 
-Or from the command line:
+The release script packages a universal build for Apple silicon and Intel.
 
 ```sh
-xcodebuild -project NotchPrompt.xcodeproj -scheme NotchPrompt build   # build
-xcodebuild -project NotchPrompt.xcodeproj -scheme NotchPrompt test    # unit tests
-xcodegen generate                                                     # regenerate the project from project.yml
+scripts/release.sh
 ```
 
-`scripts/verify.sh` runs the automated slice of the acceptance checks (focus kept, panel excluded from capture). It needs an unlocked desktop session.
+The script runs tests and writes a DMG, ZIP and `SHA256SUMS` to `dist/`. It uses ad hoc signing by default. Set `SIGN_IDENTITY` to a Developer ID Application identity and `NOTARY_PROFILE` to a stored notarytool profile to sign and notarize the DMG.
 
-## Release
+## Project layout and tech stack
 
-`scripts/release.sh` runs the tests, builds a universal (arm64 + x86_64) Release app, signs it with the hardened runtime, checks the entitlements (sandbox only, with no network, capture or debug entitlements), and writes `dist/NotchPrompt-<version>.zip` / `.dmg` plus `SHA256SUMS`.
+- `Sources/NotchPrompt/Core/` contains the Swift reading engine, TextKit layout, script library, voice matching and Carbon shortcuts.
+- `Sources/NotchPrompt/UI/` contains the SwiftUI views and the AppKit panel. `AppDelegate.swift` manages the menu bar icon and windows.
+- `Sources/NotchPrompt/Voice/` uses AVFoundation and Speech for on-device recognition.
+- `Tests/NotchPromptTests/` contains the XCTest suite. `project.yml` defines the XcodeGen project and `scripts/` contains packaging tools.
 
-- **Local or ad-hoc (default):** runs on this Mac; other Macs show a Gatekeeper warning.
-- **Public distribution:** `SIGN_IDENTITY="Developer ID Application: …" NOTARY_PROFILE=<notarytool profile> scripts/release.sh` signs, notarizes and staples the DMG. Only an *Apple Development* certificate exists on the build machine, so a signed and notarized build has not been produced yet.
-- **Tagged releases:** pushing a tag like `v0.9.0-beta.1` runs `.github/workflows/release.yml`, which builds and publishes a GitHub release. CI: `.github/workflows/ci.yml`.
-- **Version:** `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` in `project.yml`. **Icon:** `swift scripts/make_icon.swift`.
-
-## Privacy
-
-NotchPrompt collects no data. It runs in the App Sandbox with no network, camera or screen-capture entitlements, and its privacy manifest (`PrivacyInfo.xcprivacy`) declares UserDefaults only. Your script stays on your Mac at:
-
-```
-~/Library/Containers/dev.notchprompt.NotchPrompt/Data/Library/Application Support/NotchPrompt/script.txt
-```
-
-## Docs and feedback
-
-- [Design plan](docs/plan.md): architecture and behaviour decisions
-- [Compatibility and verification](docs/compatibility.md): what has been tested on which displays, and what hasn't
-- Found a bug or have an idea? [Open an issue](https://github.com/Senku24/notch-prompter/issues).
+For questions, bug reports or feature requests, use [GitHub Issues](https://github.com/Senku24/notch-prompter/issues).

@@ -6,6 +6,7 @@ options:
   createIntermediateGroups: true
 settings:
   base:
+    APP_DISPLAY_NAME: NotchPrompt      # the app's name everywhere: change it here to rename the app (keep the bundle ID)
     SWIFT_VERSION: "5.0"
     MACOSX_DEPLOYMENT_TARGET: "14.0"
     CODE_SIGN_STYLE: Automatic
@@ -18,12 +19,14 @@ targets:
   NotchPrompt:
     type: application
     platform: macOS
-    sources: [Sources/NotchPrompt]
+    sources:
+      - path: Sources/NotchPrompt
+        excludes: ['**/*.md']
     info:
       path: Sources/NotchPrompt/Info.plist
       properties:
-        CFBundleName: NotchPrompt
-        CFBundleDisplayName: NotchPrompt
+        CFBundleName: $(APP_DISPLAY_NAME)
+        CFBundleDisplayName: $(APP_DISPLAY_NAME)
         LSUIElement: true
         LSMinimumSystemVersion: "14.0"
         CFBundleShortVersionString: "$(MARKETING_VERSION)"
@@ -38,7 +41,7 @@ targets:
             UTTypeConformsTo: [public.plain-text]
             UTTypeTagSpecification:
               public.filename-extension: [md, markdown]
-        NSHumanReadableCopyright: "Copyright © 2026 NotchPrompt. All rights reserved."
+        NSHumanReadableCopyright: "Copyright © 2026. All rights reserved."
     entitlements:
       path: Sources/NotchPrompt/NotchPrompt.entitlements
       properties:
@@ -48,18 +51,22 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.notchprompt.NotchPrompt
+        PRODUCT_NAME: "$(APP_DISPLAY_NAME)"
+        PRODUCT_MODULE_NAME: NotchPrompt
         GENERATE_INFOPLIST_FILE: NO
   NotchPromptTests:
     type: bundle.unit-test
     platform: macOS
-    sources: [Tests/NotchPromptTests]
+    sources:
+      - path: Tests/NotchPromptTests
+        excludes: ['**/*.md']
     dependencies:
       - target: NotchPrompt
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.notchprompt.NotchPromptTests
         GENERATE_INFOPLIST_FILE: YES
-        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/NotchPrompt.app/Contents/MacOS/NotchPrompt"
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/$(APP_DISPLAY_NAME).app/Contents/MacOS/$(APP_DISPLAY_NAME)"
         BUNDLE_LOADER: "$(TEST_HOST)"
 schemes:
   NotchPrompt:
