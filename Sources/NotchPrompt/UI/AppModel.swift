@@ -53,8 +53,8 @@ final class AppModel {
     @ObservationIgnored private var undoTask: Task<Void, Never>?
     /// The text the engine's position refers to.
     @ObservationIgnored private var laidOutText = ""
-    /// The text as last read from or written to disk.
-    @ObservationIgnored private var savedText = ""
+    /// The text as last read from or written to disk; nil when a failed save leaves that uncertain.
+    @ObservationIgnored private var savedText: String?
     @ObservationIgnored private var searchable: [UUID: (modified: Date, text: String)] = [:]
 
     init(library: ScriptLibrary = ScriptLibrary(), prefs: Preferences = Preferences()) {
@@ -99,8 +99,7 @@ final class AppModel {
     // MARK: Library
 
     func select(_ id: UUID?) {
-        guard id != library.selected, leaveScript() else { return }
-        library.select(id)
+        guard id != library.selected, leaveScript(), attempt({ try library.select(id) }) else { return }
         load()
     }
 
@@ -121,8 +120,9 @@ final class AppModel {
 
     func delete(_ id: UUID) {
         let isOpen = id == library.selected
-        if isOpen { leaveScript() }
+        if isOpen, !leaveScript() { return }        // Undo brings back what is on disk, so that has to be up to date
         guard attempt({ removed = try library.remove(id) }) else { return }
+        searchable[id] = nil
         if isOpen { load() }        // deleting another script leaves this one, and unsaved typing in it, alone
         undoTask?.cancel()
         undoTask = Task { [weak self] in
@@ -140,6 +140,7 @@ final class AppModel {
     /// Text and Markdown files, picked or dropped. The originals are only read.
     func importFiles(_ urls: [URL]) {
         var failed: [String] = []
+        problem = nil
         for url in urls {
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
@@ -151,7 +152,7 @@ final class AppModel {
             }
             addScript(text: content.replacingOccurrences(of: "\r\n", with: "\n"), name: url.deletingPathExtension().lastPathComponent)
         }
-        if !failed.isEmpty { problem = L.importFailed(failed.joined(separator: "”, “")) }
+        if !failed.isEmpty, problem == nil { problem = L.importFailed(failed.joined(separator: "”, “")) }
     }
 
     /// Search looks at titles and contents. Each file is read once per change.
@@ -164,7 +165,6 @@ final class AppModel {
     }
 
     /// False when the text couldn't be saved; then this script stays open rather than losing what was typed.
-    @discardableResult
     private func leaveScript() -> Bool {
         hidePrompter()
         return saveNow()
@@ -198,6 +198,7 @@ final class AppModel {
         guard !isUnreadable else { return true }
         if text != laidOutText { layout() }
         if text != savedText {
+            savedText = nil
             guard attempt({
                 if let id = library.selected { try library.save(text, for: id) } else { try library.add(text: text) }
             }) else { return false }

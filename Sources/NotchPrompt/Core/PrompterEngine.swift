@@ -105,7 +105,8 @@ final class PrompterEngine {
         let p = linePosition, last = Double(max(lineWeights.count - 1, 0)), window = 0.14
         if followsVoice {       // a line leaves only once all of its words were heard, and the text never waits between two lines
             let line = p.rounded(.down), i = Int(line)
-            let isRead = lineWeights.indices.contains(i) && (1 - (p - line)) * lineWeights[i] < 0.5
+            let left = lineWeights.indices.contains(i) ? (1 - (p - line)) * lineWeights[i] : 1
+            let isRead = left < 0.5 && target >= progress + left - 1e-6
             return min(isRead ? line + 1 : line, last)
         }
         let boundary = p.rounded()

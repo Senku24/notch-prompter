@@ -109,7 +109,7 @@ The release script packages a universal build for Apple silicon and Intel.
 scripts/release.sh
 ```
 
-The script runs tests and writes a DMG, ZIP and `SHA256SUMS` to `dist/`. It uses ad hoc signing by default. Set `SIGN_IDENTITY` to a Developer ID Application identity and `NOTARY_PROFILE` to a stored notarytool profile to sign and notarize the DMG.
+The script runs tests and writes a DMG, ZIP and `SHA256SUMS` to `dist/`. It uses ad hoc signing by default. Set `SIGN_IDENTITY` to a Developer ID Application identity and `NOTARY_PROFILE` to a stored notarytool profile to sign and notarize the DMG. [Publish NotchPrompt](docs/PUBLISHING.md) has the full steps.
 
 ## Project layout and tech stack
 

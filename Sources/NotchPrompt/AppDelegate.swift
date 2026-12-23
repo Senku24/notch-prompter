@@ -12,7 +12,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var welcome: NSWindow?
     /// Where the user was before opening a window here, so starting a script can hand focus straight back.
     private var previousApp: NSRunningApplication?
-    private var warnedUnsaved = false
 
     private static let website = "https://github.com/Senku24/notch-prompter"
 
@@ -52,13 +51,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    /// If the last changes can't be saved, stay open once and show why. Quitting again goes ahead.
+    /// Changes that can't be saved are only given up when the user says so.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         controller?.hide()
-        guard let model, !model.saveNow(), !warnedUnsaved else { return .terminateNow }
-        warnedUnsaved = true
+        guard let model, !model.saveNow() else { return .terminateNow }
         showEditor()
-        return .terminateCancel
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = L.quitUnsaved
+        alert.informativeText = L.quitUnsavedDetail
+        alert.addButton(withTitle: L.keepAppOpen)
+        alert.addButton(withTitle: L.quitWithoutSaving).hasDestructiveAction = true
+        return alert.runModal() == .alertSecondButtonReturn ? .terminateNow : .terminateCancel
     }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
     func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool { true }

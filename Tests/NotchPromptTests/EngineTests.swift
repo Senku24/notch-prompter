@@ -61,6 +61,10 @@ final class EngineTests: XCTestCase {
         e.follow(to: 12)
         for _ in 0..<240 { advance(e, 1 / 60) }
         XCTAssertEqual(e.progress, 12, accuracy: 0.01)
+        e.seek(to: 0); e.follow(to: 9.75)                                      // "state-of-the-" heard, "art" still to come
+        for _ in 0..<240 { advance(e, 1 / 60); XCTAssertEqual(e.readingPosition, 0) }
+        e.follow(to: 12)
+        for _ in 0..<240 { advance(e, 1 / 60) }
         e.setPaused(true); e.follow(to: 30); advance(e, 5)
         XCTAssertEqual(e.progress, 12, accuracy: 0.01)
         e.setPaused(false); e.follow(to: 20); advance(e, 0.2); e.seek(to: 0)    // going back in mid-glide stops there

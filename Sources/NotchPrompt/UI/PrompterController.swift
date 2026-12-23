@@ -22,8 +22,8 @@ final class PrompterController {
     private var matcher = ScriptMatcher(lines: [])
     private var isListening = false
     private var listeningLocale: String?
-    /// Ends the script if the very last word was too quiet to be recognised.
-    private var lastWord: Task<Void, Never>?
+    /// The phase the last frame saw. It can also change between frames: a hover or a shortcut brings the engine up to date too.
+    private var lastPhase = PrompterEngine.Phase.idle
 
     /// The overlay came on screen or left it.
     var onVisibility: () -> Void = {}
@@ -155,6 +155,8 @@ final class PrompterController {
         withAnimation(state.reduceMotion ? .easeOut(duration: 0.15) : .smooth(duration: 0.3)) { state.isOpen = false } completion: { [weak self] in
             guard let self, mine == self.generation else { return }
             panel.orderOut(nil)
+            state.wrapped.lines = []        // a deleted script must not live on here; showing takes the text from the model again
+            matcher = ScriptMatcher(lines: [])
         }
         onVisibility()
     }
@@ -236,7 +238,7 @@ final class PrompterController {
 
     /// The window is larger than the shell; its clear margins belong to whatever is underneath.
     private func isInsideShell(_ point: CGPoint) -> Bool {
-        let grow = state.isHovering ? PrompterMetrics.hoverGrow : .zero
+        let grow = state.isHovering && !state.reduceMotion ? PrompterMetrics.hoverGrow : .zero
         let size = CGSize(width: model.width.points + grow.width, height: state.geometry.headerHeight + bodyHeight + grow.height)
         return CGRect(x: ((panel?.frame.width ?? 0) - size.width) / 2, y: 0, width: size.width, height: size.height).contains(point)
     }
@@ -292,18 +294,10 @@ final class PrompterController {
         let cursor = matcher.cursor(at: engine.voicePosition)
         guard let next = matcher.advance(from: cursor, heard: words) else { return }
         engine.follow(to: matcher.progress(of: next, total: engine.totalWeight))
-        lastWord?.cancel()
-        if next == matcher.words.count - 1 {
-            lastWord = Task { [weak self] in
-                try? await Task.sleep(for: .seconds(2.5))
-                if !Task.isCancelled, let self { self.engine.follow(to: self.engine.totalWeight); self.wake() }
-            }
-        }
         wake()
     }
 
     private func reanchorVoice() {
-        lastWord?.cancel()
         if isListening { model.voiceFollower.forget() }
     }
 
@@ -313,7 +307,6 @@ final class PrompterController {
         guard wanted != isListening || wanted && listeningLocale != model.voiceLocale else { return }
         isListening = wanted
         listeningLocale = model.voiceLocale
-        lastWord?.cancel()
         if wanted { model.voiceFollower.start(locale: model.voiceLocale, hints: matcher.hints) } else { model.voiceFollower.stop() }
     }
 
@@ -342,9 +335,12 @@ final class PrompterController {
     @objc private func frame(_ link: CADisplayLink) {
         let dt = lastFrame > 0 ? link.timestamp - lastFrame : 1 / 60
         lastFrame = link.timestamp
-        let before = engine.phase
         engine.tick()
-        if engine.phase != before { syncVoice(); if before == .countdown { endEdge() } }
+        if engine.phase != lastPhase {
+            lastPhase = engine.phase
+            syncVoice()
+            if lastPhase == .running { endEdge() }
+        }
         if engine.phase == .countdown { state.edge = engine.countdownFraction }
         if engine.autoCloseDue { return hide() }
         if engine.phase == .finished, let left = engine.closeRemaining {

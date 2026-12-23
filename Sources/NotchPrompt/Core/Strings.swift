@@ -60,6 +60,10 @@ enum L {
     static func pausedAt(_ percent: Int) -> String { "Paused at \(percent)%" }
     static func deleted(_ title: String) -> String { "“\(title)” deleted" }
     static func saveFailed(_ reason: String) -> String { "Couldn’t save changes. Try again. \(reason)" }
+    static let quitUnsaved = "Couldn’t save script changes"
+    static let quitUnsavedDetail = "Quitting now will discard changes made since the last successful save. Keep the app open to try saving again or copy the script text."
+    static let keepAppOpen = "Keep App Open"
+    static let quitWithoutSaving = "Quit Without Saving"
     static func importFailed(_ name: String) -> String { "Couldn’t import “\(name)”. Try another plain text or Markdown file." }
     static func copyName(_ title: String) -> String { "\(title) copy" }
 

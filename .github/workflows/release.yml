@@ -34,7 +34,7 @@ jobs:
           ISSUER: ${{ secrets.NOTARY_ISSUER }}
         run: |
           if [ -z "$P12" ]; then echo "No certificate configured: building ad-hoc."; exit 0; fi
-          if [ -z "$IDENTITY" ] || [ -z "$KEY_P8" ] || [ -z "$KEY_ID" ]; then echo "SIGN_IDENTITY, NOTARY_KEY_P8 and NOTARY_KEY_ID are needed too."; exit 1; fi
+          if [ -z "$IDENTITY" ] || [ -z "$KEY_P8" ] || [ -z "$KEY_ID" ] || [ -z "$ISSUER" ]; then echo "SIGN_IDENTITY, NOTARY_KEY_P8, NOTARY_KEY_ID and NOTARY_ISSUER are needed too."; exit 1; fi
           KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"; PASS=$(uuidgen)
           security create-keychain -p "$PASS" "$KEYCHAIN"
           security set-keychain-settings -lut 3600 "$KEYCHAIN"

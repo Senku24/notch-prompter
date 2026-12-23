@@ -125,7 +125,7 @@ struct ScriptLibrary {
         try commit { $0.scripts.insert(r.info, at: min(r.index, $0.scripts.count)); $0.selected = r.info.id }
     }
 
-    mutating func select(_ id: UUID?) { selected = id; try? saveIndex() }
+    mutating func select(_ id: UUID?) throws { try commit { $0.selected = id } }
 
     // MARK: Files
 
