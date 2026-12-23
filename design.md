@@ -1,6 +1,6 @@
-# NotchPrompt 2.0 design
+# CueRafter 2.0 design
 
-**Status** Design as built for the plan approved on 2026-12-23. The [concept mockup](docs/design/v2-concept.html) records the earlier layout. The store name is pending.
+**Status** Design as built for the plan approved on 2026-12-23. The [concept mockup](docs/design/v2-concept.html) records the earlier layout. The app was renamed from NotchPrompt to CueRafter in 2.0.1.
 
 ## Principles
 

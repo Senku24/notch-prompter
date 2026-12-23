@@ -4,7 +4,7 @@ Apple references checked on 2026-12-23. This file records requirements, design g
 
 ## Interface and accessibility
 
-| Apple guidance | How NotchPrompt applies it |
+| Apple guidance | How CueRafter applies it |
 | --- | --- |
 | A menu bar extra normally opens a menu. People should be able to choose whether it appears, and the app should have another entry point. [Menu bar HIG](https://developer.apple.com/design/human-interface-guidelines/the-menu-bar) | The native `NSStatusItem` opens an `NSMenu`. The app always creates the extra. Reopening the app or using the global shortcut gives another entry point. |
 | Menu-bar-only SwiftUI apps using `MenuBarExtra` can terminate when the user removes the extra. [MenuBarExtra](https://developer.apple.com/documentation/swiftui/menubarextra) | This app uses AppKit's status item and switches to regular activation for its standard windows. |
@@ -21,7 +21,7 @@ Apple references checked on 2026-12-23. This file records requirements, design g
 
 ## Speech and privacy
 
-| Apple requirement or API behavior | How NotchPrompt applies it |
+| Apple requirement or API behavior | How CueRafter applies it |
 | --- | --- |
 | SpeechAnalyzer transcriber modules process voice on the Mac. The separate speech authorization flow applies to `SFSpeechRecognizer`. [Speech authorization](https://developer.apple.com/documentation/speech/asking-permission-to-use-speech-recognition) | Voice uses SpeechAnalyzer with SpeechTranscriber or DictationTranscriber. The app requests microphone access only and makes no separate speech authorization request. |
 | SpeechAnalyzer support starts at macOS 26. The convenient capture and conversion helpers start at 27. [CaptureInputSequenceProvider](https://developer.apple.com/documentation/speech/captureinputsequenceprovider) | The app gates voice at 26, checks transcriber availability and feeds converted AVAudioEngine buffers to the analyzer. Voice is disabled on older systems. |
@@ -31,7 +31,7 @@ Apple references checked on 2026-12-23. This file records requirements, design g
 
 ## Distribution
 
-| Apple requirement or procedure | How NotchPrompt applies it |
+| Apple requirement or procedure | How CueRafter applies it |
 | --- | --- |
 | Use Xcode 26 or later for upload under the published April 2026 requirements. The listed SDK minimums omit macOS. [Upcoming requirements](https://developer.apple.com/news/upcoming-requirements/) | Build with the inspected Xcode 27.2 toolchain. Recheck upload requirements at submission. Keep the deployment target at macOS 14. |
 | Store apps are sandboxed and self-contained, use Store updates and require consent to open at login. [App Review Guidelines §2.4.5](https://developer.apple.com/app-store/review/guidelines/) | The app uses App Sandbox and opted-in `SMAppService.mainApp` login registration. It ships without login helpers or an updater. |

@@ -1,4 +1,4 @@
-# NotchPrompt 2.0 plan
+# CueRafter 2.0 plan
 
 **Status** Approved 2026-12-23. The owner approved the plan and added voice following, two distribution paths and a minimal test suite. The features and packaging paths are implemented. Store submission and signed release verification remain open.
 
@@ -26,7 +26,7 @@ Give presenters a script near the camera that keeps their place and leaves keybo
 
 The first council round reviewed the design brief. Gemini Helium scored it 7/10, Claude Opus 7/10 and GPT Astra 8/10. The council chose a new App Store name, SpeechAnalyzer only, manual control over voice, and a stable dark reading surface with system glass reserved for standard windows. Reading text stays still between line changes. Open, close and countdown provide the main motion cues. Hover moves the shell around stationary content.
 
-Keep `dev.notchprompt.NotchPrompt`. A bundle ID change would orphan existing scripts in the sandbox container. Set the eventual display name through `APP_DISPLAY_NAME` in [project.yml](project.yml). The App Store already has “NotchPrompter” and “NotchPrompter: Teleprompter”. A free app named “NotchPrompt” also exists. No US App Store hit was found on 2026-12-23 for LensTempo, ScriptPerch, LineLilt, CueRafter, Softcue, Undercue or CueFern. Trademark checks and the final name are pending. [NotchPrompt comparison](https://www.teleprompter.com/compare/teleprompter-vs-notchprompt)
+Keep `dev.notchprompt.NotchPrompt`. A bundle ID change would orphan existing scripts in the sandbox container. The app is called CueRafter since 2.0.1, set through `APP_DISPLAY_NAME` in [project.yml](project.yml). The App Store already has “NotchPrompter” and “NotchPrompter: Teleprompter”. A free app named “NotchPrompt” also exists. No App Store hit for CueRafter was found in the US, UK or India on 2026-12-23. A trademark check is pending. [NotchPrompt comparison](https://www.teleprompter.com/compare/teleprompter-vs-notchprompt)
 
 [CueNotch](https://apps.apple.com/app/cuenotch/id6760926058) and [Textream](https://github.com/f/textream) show the value of import, display choice and manual correction. [Notchie feedback](https://setapp.com/apps/notchie) raised the risk of advancing on noise. The research reflects a small set of vendor pages and reviews. Voice advances on matching script words, with more evidence required for a large jump.
 
@@ -42,6 +42,6 @@ Swift in Swift 5 language mode, SwiftUI and AppKit. The deployment target is mac
 
 1. **Design and scope.** Plan approved. The [concept](docs/design/v2-concept.html) records the earlier layout proposal. Current tokens and interaction choices are in [design.md](design.md).
 2. **Implementation.** Verify that minimizing, editing and relaunching preserve unfinished progress, and that upgrading copies the 0.9 script. Check countdown, pause, manual control, finish and replay. Confirm standard accessibility options and keyboard and VoiceOver access. The unit suite covers the core behavior. [Compatibility](docs/compatibility.md) records the single-display focus, shortcut and recorded voice results.
-3. **Delivery.** Complete the physical-notch, live microphone, older macOS and capture checks. Verify the notarized GitHub artifacts on a clean Mac and compare the downloadable checksums. Finalize the store name, listing and screenshots. Export and verify the App Store build before submission. For rollback, keep the last known-good direct artifact available and ship fixes with a higher store build number. Preserve the script container and validate library compatibility before any downgrade.
+3. **Delivery.** Complete the physical-notch, live microphone, older macOS and capture checks. Verify the notarized GitHub artifacts on a clean Mac and compare the downloadable checksums. Finalize the listing and screenshots. Export and verify the App Store build before submission. For rollback, keep the last known-good direct artifact available and ship fixes with a higher store build number. Preserve the script container and validate library compatibility before any downgrade.
 
 See [AGENTS.md](AGENTS.md), [toolkit.md](toolkit.md) and [apple-guidelines.md](apple-guidelines.md) for operating, verification and submission details.

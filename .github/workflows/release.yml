@@ -55,7 +55,7 @@ jobs:
           if [ -n "${SIGN_IDENTITY:-}" ]; then S="This build is signed with Developer ID and notarized by Apple."
           else S="This build is not notarized. macOS blocks it the first time; the Read Me in the download shows how to open it."; fi
           sed "s|<!-- SIGNING -->|$S|" "$NOTES" > "$RUNNER_TEMP/notes.md"
-          ARGS=(--title "NotchPrompt ${TAG#v}" --notes-file "$RUNNER_TEMP/notes.md")
+          ARGS=(--title "$(basename dist/*.dmg "-$VERSION.dmg") ${TAG#v}" --notes-file "$RUNNER_TEMP/notes.md")
           [[ "$TAG" == *-* ]] && ARGS+=(--prerelease)
           gh release view "$TAG" >/dev/null 2>&1 && gh release upload "$TAG" dist/* --clobber || gh release create "$TAG" dist/* "${ARGS[@]}"
 

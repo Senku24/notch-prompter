@@ -6,14 +6,14 @@ Productivity
 
 > **Before submission**
 >
-> Other apps already use the current name. Choose a new name before submitting. The count below is for the placeholder.
+> The name is CueRafter, and App Store Connect confirms availability when you create the app record. Check trademarks before creating the record.
 
 Counts include spaces and line breaks inside each field.
 
-## Name (8/30 characters)
+## Name (9/30 characters)
 
 ```text
-NAME TBD
+CueRafter
 ```
 
 ## Subtitle (28/30 characters)

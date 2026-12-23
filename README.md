@@ -1,11 +1,11 @@
 <p align="center">
-  <img src="Sources/NotchPrompt/Assets.xcassets/AppIcon.appiconset/icon_128x128@2x.png" width="128" height="128" alt="NotchPrompt icon">
+  <img src="Sources/NotchPrompt/Assets.xcassets/AppIcon.appiconset/icon_128x128@2x.png" width="128" height="128" alt="CueRafter icon">
 </p>
 
-<h1 align="center">NotchPrompt</h1>
+<h1 align="center">CueRafter</h1>
 
 <p align="center">
-  NotchPrompt is a native macOS teleprompter that puts your script just below the camera while your active app keeps keyboard focus.
+  CueRafter is a native macOS teleprompter that puts your script just below the camera while your active app keeps keyboard focus.
 </p>
 
 <p align="center">
@@ -20,13 +20,13 @@
 
 ## Install
 
-NotchPrompt runs on Apple silicon and Intel Macs with macOS 14 or later. Voice following requires macOS 26 or later and a supported language.
+CueRafter runs on Apple silicon and Intel Macs with macOS 14 or later. Voice following requires macOS 26 or later and a supported language.
 
 1. Download the DMG from [GitHub Releases](https://github.com/Senku24/notch-prompter/releases). Check the release notes for the build's signing status.
-2. Open the DMG, drag NotchPrompt to Applications and open it there. For an unsigned beta, see the [first launch instructions](docs/INSTALL.txt).
-3. Choose **Try the Practice Script** or **Write a Script**. You can always return to the editor from the NotchPrompt menu bar icon.
+2. Open the DMG, drag CueRafter to Applications and open it there. For an unsigned beta, see the [first launch instructions](docs/INSTALL.txt).
+3. Choose **Try the Practice Script** or **Write a Script**. You can always return to the editor from the CueRafter menu bar icon.
 
-To verify the download, run `shasum -a 256 NotchPrompt-*.dmg` in the download folder. Compare the result with the entry for your DMG in the release's `SHA256SUMS`.
+To verify the download, run `shasum -a 256 CueRafter-*.dmg` in the download folder. Compare the result with the entry for your DMG in the release's `SHA256SUMS`.
 
 ## Read a script
 
@@ -77,7 +77,7 @@ On macOS 26 or later, choose **Voice** in the editor or turn on **Follow my voic
 
 Voice following is off by default. Turning it on requests microphone access. The microphone is active during the countdown and while the prompter listens, including gaps in speech. Pausing, minimizing or reaching the end turns it off.
 
-Apple's Speech framework recognizes speech on your Mac. macOS may download a language model the first time you use a language. NotchPrompt saves no audio or transcripts. It collects no data, has no network entitlement and uses no accounts, analytics or third-party code.
+Apple's Speech framework recognizes speech on your Mac. macOS may download a language model the first time you use a language. CueRafter saves no audio or transcripts. It collects no data, has no network entitlement and uses no accounts, analytics or third-party code.
 
 Each script is a plain text file in the `Scripts` subfolder of this directory.
 
@@ -89,7 +89,7 @@ See the [privacy policy](PRIVACY.md) for storage and deletion details.
 
 ## Screen sharing and recording
 
-NotchPrompt asks macOS to leave the prompter out of screen captures. Recent macOS versions and some sharing or recording apps can still show it. **Share a single window and test first.** Check what your audience sees before using a private script.
+CueRafter asks macOS to leave the prompter out of screen captures. Recent macOS versions and some sharing or recording apps can still show it. **Share a single window and test first.** Check what your audience sees before using a private script.
 
 ## Build from source
 
@@ -109,7 +109,7 @@ The release script packages a universal build for Apple silicon and Intel.
 scripts/release.sh
 ```
 
-The script runs tests and writes a DMG, ZIP and `SHA256SUMS` to `dist/`. It uses ad hoc signing by default. Set `SIGN_IDENTITY` to a Developer ID Application identity and `NOTARY_PROFILE` to a stored notarytool profile to sign and notarize the DMG. [Publish NotchPrompt](docs/PUBLISHING.md) has the full steps.
+The script runs tests and writes a DMG, ZIP and `SHA256SUMS` to `dist/`. It uses ad hoc signing by default. Set `SIGN_IDENTITY` to a Developer ID Application identity and `NOTARY_PROFILE` to a stored notarytool profile to sign and notarize the DMG. [Publish CueRafter](docs/PUBLISHING.md) has the full steps.
 
 ## Project layout and tech stack
 
