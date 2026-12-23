@@ -31,6 +31,7 @@ final class VoiceFollower {
     @ObservationIgnored var onHeard: ([String]) -> Void = { _ in }
 
     @ObservationIgnored private var session: AnyObject?
+    /// Bumped the moment anything new is asked for, so work still under way for an older request ends without touching the microphone.
     @ObservationIgnored private var generation = 0
 
     private static func microphoneAllowed() async -> Bool {
@@ -43,38 +44,52 @@ final class VoiceFollower {
     static var isSupported: Bool { if #available(macOS 26, *) { true } else { false } }
 
     /// Ask for the microphone if needed and make sure the language model is installed. Called when the user turns the feature on.
-    @discardableResult
-    func prepare(locale id: String?) async -> Bool {
-        guard #available(macOS 26, *) else { state = .needsNewerSystem; return false }
-        generation += 1
-        let mine = generation
+    func prepare(locale id: String?) {
+        guard #available(macOS 26, *) else { state = .needsNewerSystem; return }
+        let mine = begin()
+        Task { if await recognizer(id, mine) != nil, mine == generation { state = .ready } }
+    }
+
+    /// Ends whatever was going on, releasing the microphone, and claims the next session.
+    private func begin() -> Int {
+        stop()
         state = .preparing
+        return generation
+    }
+
+    @available(macOS 26, *)
+    private func recognizer(_ id: String?, _ mine: Int) async -> Recognizer? {
         if languages.isEmpty { languages = await Recognizer.languages() }
+        guard mine == generation else { return nil }
         guard await Self.microphoneAllowed() else {
             if mine == generation { state = .microphoneDenied }
-            return false
+            return nil
         }
         guard let recognizer = await Recognizer(locale: id.map(Locale.init(identifier:)) ?? .current) else {
             if mine == generation { state = .unsupportedLanguage }
-            return false
+            return nil
         }
         do {
             try await recognizer.install { [weak self] fraction in
                 Task { @MainActor in if let self, mine == self.generation { self.state = .downloading(fraction) } }
             }
-            guard mine == generation else { return false }
-            state = .ready
-            return true
+            return mine == generation ? recognizer : nil
         } catch {
             if mine == generation { state = .failed(error.localizedDescription) }
-            return false
+            return nil
         }
     }
 
-    func start(locale id: String?, hints: [String]) async {
-        guard #available(macOS 26, *), await prepare(locale: id) else { return }
-        let mine = generation
-        guard let recognizer = await Recognizer(locale: id.map(Locale.init(identifier:)) ?? .current), mine == generation else { return }
+    func start(locale id: String?, hints: [String]) {
+        guard #available(macOS 26, *) else { return }
+        let mine = begin()
+        Task { if let r = await recognizer(id, mine) { await listen(with: r, hints: hints, mine) } }
+    }
+
+    @available(macOS 26, *)
+    private func listen(with recognizer: Recognizer, hints: [String], _ mine: Int) async {
+        guard mine == generation else { return }
+        session = recognizer        // from here on stop() reaches it, even while it is still starting
         do {
             try await recognizer.start(hints: hints) { [weak self] words in
                 guard let self, mine == self.generation else { return }
@@ -84,12 +99,11 @@ final class VoiceFollower {
                 self.stop()
                 self.state = .failed(message)
             }
-            guard mine == generation else { recognizer.stop(); return }     // stopped while starting
-            session = recognizer
-            state = .listening
+            if mine == generation { state = .listening }
         } catch {
-            recognizer.stop()
-            if mine == generation { state = .failed(error.localizedDescription) }
+            guard mine == generation else { return }
+            stop()
+            state = .failed(error.localizedDescription)
         }
     }
 
@@ -124,13 +138,19 @@ private final class Recognizer {
     private var observer: NSObjectProtocol?
     private var confirmed: [(word: String, time: Double)] = []
     private var ignoreBefore = 0.0
+    private var isStopped = false
+
+    /// The script is paced and matched word by word, which needs spaces between words.
+    private static func hasSpaces(_ l: Locale) -> Bool { !["zh", "yue", "ja", "th", "lo", "km", "my"].contains(l.language.languageCode?.identifier) }
 
     static func languages() async -> [Locale] {
         await (SpeechTranscriber.isAvailable ? SpeechTranscriber.supportedLocales : DictationTranscriber.supportedLocales)
+            .filter(hasSpaces)
             .sorted { ($0.localizedName ?? "") < ($1.localizedName ?? "") }
     }
 
     init?(locale: Locale) async {
+        guard Self.hasSpaces(locale) else { return nil }
         if SpeechTranscriber.isAvailable, let l = await SpeechTranscriber.supportedLocale(equivalentTo: locale) {
             module = .speech(SpeechTranscriber(locale: l, transcriptionOptions: [], reportingOptions: [.volatileResults, .fastResults],
                                                attributeOptions: [.audioTimeRange]))
@@ -158,10 +178,12 @@ private final class Recognizer {
             try? await analyzer.setContext(context)
         }
         guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [module.module]) else { throw VoiceError.noAudioFormat }
+        guard !isStopped else { throw CancellationError() }
         let mic = try Microphone(format: format)
         microphone = mic
         listen(onHeard: onHeard, onFailure: onFailure)
         try await analyzer.start(inputSequence: mic.stream)
+        guard !isStopped else { throw CancellationError() }     // paused or minimized meanwhile: never open the microphone
         try mic.start()
         // AirPods in, AirPods out: pick up the new input instead of going silent.
         observer = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: mic.engine, queue: .main) { [weak mic] _ in
@@ -201,6 +223,7 @@ private final class Recognizer {
     }
 
     func stop() {
+        isStopped = true
         if let observer { NotificationCenter.default.removeObserver(observer) }
         observer = nil
         microphone?.stop()

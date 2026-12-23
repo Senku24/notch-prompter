@@ -35,7 +35,7 @@ final class PrompterEngine {
     /// The user is moving through the script by hand; pacing waits.
     private(set) var isScrubbing = false
     /// Voice paces the script instead of the clock.
-    var followsVoice = false { didSet { settle(); target = progress } }
+    var followsVoice = false { didSet { settle(); target = progress; rate = 0 } }
 
     @ObservationIgnored private let clock: () -> TimeInterval
     @ObservationIgnored private var lastTick: TimeInterval = 0
@@ -85,6 +85,7 @@ final class PrompterEngine {
         // Never "finish" because of an edit: stay just inside the last line instead.
         if phase != .finished { progress = min(progress, max(0, totalWeight - 1)) } else { progress = totalWeight }
         target = progress
+        if followsVoice { rate = 0 }
     }
 
     /// Fractional line index of the reading position.
@@ -104,7 +105,7 @@ final class PrompterEngine {
         let p = linePosition, last = Double(max(lineWeights.count - 1, 0)), window = 0.14
         if followsVoice {       // a line leaves only once all of its words were heard, and the text never waits between two lines
             let line = p.rounded(.down), i = Int(line)
-            let isRead = i < lineWeights.count && (1 - (p - line)) * lineWeights[i] < 0.5
+            let isRead = lineWeights.indices.contains(i) && (1 - (p - line)) * lineWeights[i] < 0.5
             return min(isRead ? line + 1 : line, last)
         }
         let boundary = p.rounded()
@@ -164,6 +165,7 @@ final class PrompterEngine {
     func load(position: Double) {
         progress = min(max(position, 0), totalWeight)
         target = progress
+        rate = 0
     }
 
     func togglePause() { setPaused(!isPaused) }
@@ -200,6 +202,7 @@ final class PrompterEngine {
         if phase == .finished { phase = .running; closeRemaining = nil; autoCloseHeld = false }
         progress = min(max(words, 0), max(0, totalWeight - 0.01))
         target = progress
+        rate = 0        // or the glide towards the old place would carry on past the new one
     }
 
     /// Move by lines, landing on the start of a line. Going back from mid-line first returns to its start.
@@ -282,7 +285,7 @@ final class PrompterEngine {
         let omega = 4.5     // recognised words arrive about once a second; this joins them into one movement
         let x = progress - target, decay = exp(-omega * dt)
         let k = rate + omega * x
-        progress = target + (x + k * dt) * decay
+        progress = max(0, target + (x + k * dt) * decay)
         rate = (rate - omega * k * dt) * decay
         if abs(progress - target) < 0.01 { progress = target; rate = 0 }
     }

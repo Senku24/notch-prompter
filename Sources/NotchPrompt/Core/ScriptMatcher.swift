@@ -3,8 +3,9 @@ import Foundation
 /// One spoken word of the script and where it sits on the engine's progress scale.
 struct ScriptWord: Equatable {
     var key: String
-    /// Engine progress at which this word starts.
+    /// Engine progress at which this word starts, and how much of it the word takes ("state-of-the-art" is four words in one beat).
     var start: Double
+    var length = 1.0
 }
 
 /// Finds the reader's place in the script from recognised words. Pure: it moves only on matching *words*, never on sound,
@@ -24,8 +25,8 @@ struct ScriptMatcher {
         for line in lines {
             let parts = line.text.split(whereSeparator: \.isWhitespace)
             for (i, part) in parts.enumerated() {
-                let key = Self.normalize(String(part))
-                if !key.isEmpty { out.append(ScriptWord(key: key, start: offset + Double(i))) }
+                let keys = Self.tokens(String(part)), length = 1 / Double(max(keys.count, 1))
+                for (k, key) in keys.enumerated() { out.append(ScriptWord(key: key, start: offset + Double(i) + Double(k) * length, length: length)) }
             }
             offset += line.weight
         }
@@ -37,14 +38,15 @@ struct ScriptMatcher {
             .unicodeScalars.filter { CharacterSet.alphanumerics.contains($0) })
     }
 
+    /// The script and the recognised speech are cut up the same way.
     static func tokens(_ text: String) -> [String] {
-        text.split(whereSeparator: { $0.isWhitespace || $0 == "-" || $0 == "—" }).map { normalize(String($0)) }.filter { !$0.isEmpty }
+        text.split(whereSeparator: { $0.isWhitespace || "-‐‑–—/…".contains($0) }).map { normalize(String($0)) }.filter { !$0.isEmpty }
     }
 
     /// Index of the next word to read at `progress`.
     func cursor(at progress: Double) -> Int {
         var lo = 0, hi = words.count
-        while lo < hi { let m = (lo + hi) / 2; if words[m].start + 0.5 < progress { lo = m + 1 } else { hi = m } }
+        while lo < hi { let m = (lo + hi) / 2; if words[m].start + words[m].length / 2 < progress { lo = m + 1 } else { hi = m } }
         return lo
     }
 
@@ -101,9 +103,9 @@ struct ScriptMatcher {
         }
     }
 
-    /// Engine progress for a word index; the end once at most one word is left, in case the last one is mumbled.
+    /// Engine progress for a word index; the end once every word was heard.
     func progress(of index: Int, total: Double) -> Double {
-        index >= words.count - 1 ? total : words[index].start
+        index >= words.count ? total : words[index].start
     }
 
     /// Unusual words, offered to the recogniser as hints.

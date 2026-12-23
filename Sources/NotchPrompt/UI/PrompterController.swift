@@ -21,6 +21,9 @@ final class PrompterController {
     private var flashEnd: Task<Void, Never>?
     private var matcher = ScriptMatcher(lines: [])
     private var isListening = false
+    private var listeningLocale: String?
+    /// Ends the script if the very last word was too quiet to be recognised.
+    private var lastWord: Task<Void, Never>?
 
     /// The overlay came on screen or left it.
     var onVisibility: () -> Void = {}
@@ -45,7 +48,7 @@ final class PrompterController {
     /// Changes made in the editor or Settings show up straight away.
     private func watchModel() {
         withObservationTracking {
-            _ = (model.wrapped, model.width, model.lines, model.display, model.voice)
+            _ = (model.wrapped, model.width, model.lines, model.display, model.voice, model.voiceLocale)
         } onChange: { [weak self] in
             Task { @MainActor in
                 guard let self else { return }
@@ -89,6 +92,7 @@ final class PrompterController {
         guard state.wrapped != model.wrapped else { return }
         state.wrapped = model.wrapped
         matcher = ScriptMatcher(lines: model.wrapped.lines)
+        state.position = min(state.position, Double(max(state.wrapped.lines.count - 1, 0)))
     }
 
     // MARK: Show and hide
@@ -123,11 +127,7 @@ final class PrompterController {
             guard mine == generation else { return }
             withAnimation(state.reduceMotion ? .easeOut(duration: 0.15) : .spring(response: 0.42, dampingFraction: 0.84)) { state.isOpen = true }
             withAnimation(.easeOut(duration: 0.22).delay(state.reduceMotion ? 0 : 0.12)) { state.showsContent = true }
-            if countdown > 0 {
-                begin(at: start, countdown: countdown)
-            } else {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [self] in if mine == generation { begin(at: start, countdown: 0) } }
-            }
+            begin(at: start, countdown: countdown)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [self] in if mine == generation { checkPointer() } }
         }
     }
@@ -199,8 +199,8 @@ final class PrompterController {
         case .pause: if engine.phase == .finished { keepOpen() } else { engine.togglePause() }
         case .slower: model.adjustSpeed(by: -Speed.step)
         case .faster: model.adjustSpeed(by: Speed.step)
-        case .back: engine.step(lines: -1); reanchorVoice()
-        case .forward: engine.step(lines: 1); reanchorVoice()
+        case .back: endScrub(); engine.step(lines: -1); reanchorVoice()
+        case .forward: endScrub(); engine.step(lines: 1); reanchorVoice()
         }
         if confirm, action == .slower || action == .faster { flash(L.wpm(engine.baseWPM)) }
         wake()
@@ -212,6 +212,7 @@ final class PrompterController {
 
     func startOver() {
         guard model.prompterVisible else { return show(fromStart: true) }
+        endScrub()
         engine.start()
         reanchorVoice()
         endEdge()
@@ -233,12 +234,16 @@ final class PrompterController {
 
     // MARK: Pointer and scrolling
 
-    private func pointerMoved(_ point: CGPoint?) {
-        guard model.prompterVisible, state.isOpen else { return }
+    /// The window is larger than the shell; its clear margins belong to whatever is underneath.
+    private func isInsideShell(_ point: CGPoint) -> Bool {
         let grow = state.isHovering ? PrompterMetrics.hoverGrow : .zero
         let size = CGSize(width: model.width.points + grow.width, height: state.geometry.headerHeight + bodyHeight + grow.height)
-        let shell = CGRect(x: ((panel?.frame.width ?? 0) - size.width) / 2, y: 0, width: size.width, height: size.height)
-        let inside = point.map(shell.contains) ?? false
+        return CGRect(x: ((panel?.frame.width ?? 0) - size.width) / 2, y: 0, width: size.width, height: size.height).contains(point)
+    }
+
+    private func pointerMoved(_ point: CGPoint?) {
+        guard model.prompterVisible, state.isOpen else { return }
+        let inside = point.map(isInsideShell) ?? false
         guard inside != state.isHovering else { return }
         withAnimation(state.reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.9)) { state.isHovering = inside }
         engine.setHovering(inside)
@@ -256,7 +261,8 @@ final class PrompterController {
 
     /// Two fingers move the text one to one; reading picks up from the nearest line shortly after.
     private func scrolled(_ event: NSEvent) {
-        guard model.prompterVisible, engine.phase != .idle, event.scrollingDeltaY != 0 else { return }
+        guard model.prompterVisible, engine.phase != .idle, event.scrollingDeltaY != 0,
+              let host, isInsideShell(host.convert(event.locationInWindow, from: nil)) else { return }
         let last = Double(max(state.wrapped.lines.count - 1, 0))
         let delta = event.hasPreciseScrollingDeltas ? event.scrollingDeltaY / state.wrapped.lineHeight : (event.scrollingDeltaY > 0 ? 1 : -1)
         let p = min(max((scrubPosition ?? state.position) - delta, 0), last)
@@ -286,20 +292,29 @@ final class PrompterController {
         let cursor = matcher.cursor(at: engine.voicePosition)
         guard let next = matcher.advance(from: cursor, heard: words) else { return }
         engine.follow(to: matcher.progress(of: next, total: engine.totalWeight))
+        lastWord?.cancel()
+        if next == matcher.words.count - 1 {
+            lastWord = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(2.5))
+                if !Task.isCancelled, let self { self.engine.follow(to: self.engine.totalWeight); self.wake() }
+            }
+        }
         wake()
     }
 
-    private func reanchorVoice() { if isListening { model.voiceFollower.forget() } }
+    private func reanchorVoice() {
+        lastWord?.cancel()
+        if isListening { model.voiceFollower.forget() }
+    }
 
     /// The microphone is on only while the script can move.
     private func syncVoice() {
         let wanted = engine.followsVoice && (engine.phase == .countdown || engine.phase == .running && !engine.isPaused)
-        guard wanted != isListening else { return }
+        guard wanted != isListening || wanted && listeningLocale != model.voiceLocale else { return }
         isListening = wanted
-        if wanted {
-            let hints = matcher.hints
-            Task { await model.voiceFollower.start(locale: model.voiceLocale, hints: hints) }
-        } else { model.voiceFollower.stop() }
+        listeningLocale = model.voiceLocale
+        lastWord?.cancel()
+        if wanted { model.voiceFollower.start(locale: model.voiceLocale, hints: matcher.hints) } else { model.voiceFollower.stop() }
     }
 
     // MARK: Frames
@@ -316,6 +331,12 @@ final class PrompterController {
         let f = (engine.fraction * 600).rounded() / 600, left = Int(engine.secondsRemaining.rounded(.up))
         if state.fraction != f { state.fraction = f }
         if state.secondsLeft != left { state.secondsLeft = left }
+        let closing = Int((engine.closeRemaining ?? 0).rounded(.up))
+        if state.closesIn != closing { state.closesIn = closing }
+        guard engine.followsVoice else { return }
+        let p = engine.linePosition, line = Int(p), spoken = state.wrapped.lines.indices.contains(line) ? Int((p - Double(line)) * state.wrapped.lines[line].weight + 0.5) : 0
+        if state.spokenLine != line { state.spokenLine = line }
+        if state.spokenWords != spoken { state.spokenWords = spoken }
     }
 
     @objc private func frame(_ link: CADisplayLink) {

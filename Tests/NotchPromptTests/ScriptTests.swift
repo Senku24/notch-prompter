@@ -17,6 +17,9 @@ final class ScriptTests: XCTestCase {
             ("repeats an earlier line", 11, "thanks for joining today", nil),
             ("skips ahead", 0, "then we will talk about reports", 24)]
         for c in cases { XCTAssertEqual(m.advance(from: c.from, heard: ScriptMatcher.tokens(c.heard)), c.to, c.name) }
+        let hyphens = ScriptMatcher(lines: [WrappedLine(text: "state-of-the-art tools", words: 2)])
+        XCTAssertEqual(hyphens.advance(from: 0, heard: ["state", "of", "the", "art"]), 4)
+        XCTAssertEqual(hyphens.progress(of: 4, total: 2), 1)
     }
 
     // MARK: Layout
@@ -33,6 +36,7 @@ final class ScriptTests: XCTestCase {
         XCTAssertEqual(TextLayout.carry(3.5, from: old, to: "a b c d e f g h"), 3.5)     // added later
         XCTAssertEqual(TextLayout.carry(3.5, from: old, to: "x y a b c d e f"), 5.5)     // added before
         XCTAssertEqual(TextLayout.carry(3.5, from: old, to: "a b e f"), 2)               // removed here
+        XCTAssertEqual(TextLayout.carry(0, from: old, to: "x y a b"), 0)                 // not started yet
     }
 
     // MARK: Library
@@ -72,9 +76,10 @@ final class ScriptTests: XCTestCase {
         var library = ScriptLibrary(root: dir)
         let id = try library.add(text: "Keep me")
         try Data("{".utf8).write(to: dir.appendingPathComponent("library.json"))
-        XCTAssertEqual(try ScriptLibrary(root: dir).text(id), "Keep me")
+        XCTAssertEqual(ScriptLibrary(root: dir).scripts.map(\.title), ["Keep me"])       // rebuilt from the files
         try Data([0xFF, 0xFE, 0xD8]).write(to: dir.appendingPathComponent("Scripts/\(id.uuidString).txt"))
         XCTAssertThrowsError(try library.text(id))                                       // never read as ""
+        XCTAssertNil(try library.remove(id)); XCTAssertTrue(library.scripts.isEmpty)     // and it can still leave the list
     }
 
     func testPreferencesClampAndKeepShortcuts() {

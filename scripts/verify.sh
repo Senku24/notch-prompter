@@ -4,10 +4,10 @@
 set -eu
 cd "$(dirname "$0")/.."
 OUT=build/verify; mkdir -p $OUT
+if pgrep -xq NotchPrompt; then echo "✗ Quit NotchPrompt first, so nothing you are writing is lost."; exit 1; fi
 xcodebuild -project NotchPrompt.xcodeproj -scheme NotchPrompt -configuration Debug -derivedDataPath build/test -jobs 4 build -quiet
 swiftc scripts/front.swift -o $OUT/front & swiftc scripts/panel_windows.swift -o $OUT/wins & wait
 APP=build/test/Build/Products/Debug/NotchPrompt.app; BIN=$APP/Contents/MacOS/NotchPrompt
-pkill -x NotchPrompt || true
 
 BEFORE=$($OUT/front)
 open -g $APP --args -demo YES -autoStart YES; sleep 3

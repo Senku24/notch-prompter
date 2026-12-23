@@ -48,6 +48,7 @@ enum TextLayout {
 
     /// Where a reading position ends up after an edit: the reader stays on the same word.
     static func carry(_ position: Double, from old: String, to new: String) -> Double {
+        guard position > 0 else { return 0 }                                        // not started: new opening words count too
         let a = beats(old), b = beats(new), here = Int(position)
         let same = zip(a, b).prefix { $0 == $1 }.count
         if same > here || same == a.count { return position }                       // the edit is further on

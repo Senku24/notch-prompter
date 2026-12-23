@@ -1,0 +1,5 @@
+# Debug
+
+`DebugSupport.swift` seeds temporary scripts and separate defaults with `-demo YES`. It can start the overlay, drive snapshots or log voice progress before exiting. It temporarily allows its own snapshot capture. Release builds omit this code.
+
+[AGENTS.md](../../../AGENTS.md) lists launch arguments. Fake notch geometry lives in the controller. File audio lives in `VoiceFollower.swift`. A simulated notch or recorded input gives no hardware result.

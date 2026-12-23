@@ -147,7 +147,7 @@ private struct VoicePane: View {
                 }
             } footer: { Text(L.voicePrivacy).footnote() }
         }
-        .task { if model.voice, model.voiceFollower.state == .idle { await model.voiceFollower.prepare(locale: model.voiceLocale) } }
+        .task { if model.voice, model.voiceFollower.state == .idle { model.voiceFollower.prepare(locale: model.voiceLocale) } }
     }
 }
 
@@ -226,12 +226,13 @@ private struct ShortcutRecorder: View {
         }
         .accessibilityValue(key.label)
         .onChange(of: isRecording) { _, on in on ? listen() : stop() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in if isRecording { finish(nil) } }
         .onDisappear(perform: stop)
     }
 
     private func listen() {
         monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown]) { event in
-            if event.type == .leftMouseDown { finish(nil); return event }
+            if event.type == .leftMouseDown { finish(nil); return nil }
             finish(event.keyCode == 53 && event.modifierFlags.intersection([.control, .option, .command]).isEmpty ? nil : HotKey(event: event))
             return nil
         }

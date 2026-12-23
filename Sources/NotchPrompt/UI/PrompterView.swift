@@ -44,6 +44,10 @@ final class PrompterState {
     var position: Double = 0
     var fraction: Double = 0
     var secondsLeft = 0
+    var closesIn = 0
+    /// While following a voice: the line being read and how many of its words were heard.
+    var spokenLine = 0
+    var spokenWords = 0
     var isHovering = false
     /// The light along the shell's edge: how far it is drawn, and how visible it is.
     var edge: CGFloat = 0
@@ -74,7 +78,7 @@ struct PrompterView: View {
         shell(resting: CGSize(width: width, height: g.headerHeight + body)) {
             VStack(spacing: 0) {
                 PrompterHeader(title: g.hasNotch ? nil : model.selected?.title, geometry: g, isHovering: state.isHovering, actions: actions)
-                PrompterText(model: model, state: state)
+                PrompterText(model: model, state: state, tap: actions.tapText)
                     .padding(.top, PrompterMetrics.topPad)
                     .contentShape(Rectangle())
                     .onTapGesture(perform: actions.tapText)
@@ -195,6 +199,7 @@ private struct PrompterHeader: View {
 private struct PrompterText: View {
     let model: AppModel
     let state: PrompterState
+    let tap: () -> Void
 
     @Environment(\.colorSchemeContrast) private var contrast
 
@@ -224,7 +229,6 @@ private struct PrompterText: View {
                     .transition(.opacity)
                     .frame(height: CGFloat(count - 1) * lh)
                     .offset(y: lh)
-                    .accessibilityLabel(L.startsIn(model.engine.countdown))
             }
         }
         .animation(.easeOut(duration: 0.2), value: model.engine.countdown)
@@ -240,9 +244,10 @@ private struct PrompterText: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(L.scriptText)
-        .accessibilityValue(lines.indices.contains(first) ? lines[first].text : "")
-        .accessibilityHint(L.clickPauses)
+        .accessibilityValue((counting ? L.startsIn(model.engine.countdown) + ". " : "") + (lines.indices.contains(first) ? lines[first].text : ""))
+        .accessibilityHint(counting ? L.clickToStart : L.clickPauses)
         .accessibilityAddTraits(.isButton)
+        .accessibilityAction(.default, tap)
     }
 
     /// Bright in the reading slot, stepping down below it, gone above it.
@@ -256,11 +261,10 @@ private struct PrompterText: View {
 
     /// While following a voice, words already spoken step back, so the next word is always easy to find.
     private func line(_ i: Int, _ line: WrappedLine) -> Text {
-        guard model.engine.followsVoice, i == Int(model.engine.linePosition), line.words > 0 else { return Text(line.text) }
-        let spoken = Int((model.engine.linePosition - Double(i)) * line.weight + 0.5)
-        let words = line.text.split(separator: " ", omittingEmptySubsequences: false)
-        return Text(words.prefix(spoken).joined(separator: " ") + (spoken > 0 && spoken < words.count ? " " : "")).foregroundStyle(.white.opacity(0.45))
-            + Text(words.dropFirst(spoken).joined(separator: " "))
+        guard model.engine.followsVoice, i == state.spokenLine, state.spokenWords > 0 else { return Text(line.text) }
+        let words = line.text.split(whereSeparator: \.isWhitespace)
+        let next = state.spokenWords < words.count ? words[state.spokenWords].startIndex : line.text.endIndex
+        return Text(line.text[..<next]).foregroundStyle(.white.opacity(0.45)) + Text(line.text[next...])
     }
 }
 
@@ -327,7 +331,7 @@ private struct PrompterFooter: View {
             }
         case .finished:
             HStack(spacing: 8) {
-                Label(L.closesIn(Int((e.closeRemaining ?? 0).rounded(.up))), systemImage: "checkmark").foregroundStyle(Theme.glow)
+                Label(L.closesIn(state.closesIn), systemImage: "checkmark").foregroundStyle(Theme.glow)
                 Spacer()
                 PillButton(title: L.keepOpen, action: actions.keepOpen)
                 PillButton(title: L.replay, prominent: true, action: actions.startOver)
@@ -383,9 +387,7 @@ struct ProgressBar: View {
                 Capsule().fill(Theme.gradient).mask(alignment: .leading) { Rectangle().scaleEffect(x: value, anchor: .leading) }
             }
             .frame(height: 3)
-            .accessibilityElement()
-            .accessibilityLabel(L.scriptText)
-            .accessibilityValue(Text(value, format: .percent.precision(.fractionLength(0))))
+            .accessibilityRepresentation { ProgressView(value: min(max(value, 0), 1)) }
     }
 }
 

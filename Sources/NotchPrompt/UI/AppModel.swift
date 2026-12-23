@@ -53,6 +53,9 @@ final class AppModel {
     @ObservationIgnored private var undoTask: Task<Void, Never>?
     /// The text the engine's position refers to.
     @ObservationIgnored private var laidOutText = ""
+    /// The text as last read from or written to disk.
+    @ObservationIgnored private var savedText = ""
+    @ObservationIgnored private var searchable: [UUID: (modified: Date, text: String)] = [:]
 
     init(library: ScriptLibrary = ScriptLibrary(), prefs: Preferences = Preferences()) {
         self.library = library
@@ -91,28 +94,23 @@ final class AppModel {
         setSpeed(Int((engine.totalWeight * 60 / seconds).rounded()))
     }
 
-    private func prepareVoice() {
-        Task { await voiceFollower.prepare(locale: voiceLocale) }
-    }
+    private func prepareVoice() { voiceFollower.prepare(locale: voiceLocale) }
 
     // MARK: Library
 
     func select(_ id: UUID?) {
-        guard id != library.selected else { return }
-        leaveScript()
+        guard id != library.selected, leaveScript() else { return }
         library.select(id)
         load()
     }
 
     func addScript(text: String = "", name: String? = nil) {
-        leaveScript()
-        attempt { try library.add(text: text, name: name) }
+        guard leaveScript(), attempt({ try library.add(text: text, name: name) }) else { return }
         load()
     }
 
     func duplicate(_ id: UUID) {
-        saveNow()
-        guard let info = library.scripts.first(where: { $0.id == id }), let copy = try? library.text(id) else { return }
+        guard saveNow(), let info = library.scripts.first(where: { $0.id == id }), let copy = try? library.text(id) else { return }
         addScript(text: copy, name: L.copyName(info.title))
     }
 
@@ -122,9 +120,10 @@ final class AppModel {
     }
 
     func delete(_ id: UUID) {
-        if id == library.selected { leaveScript() }
-        attempt { removed = try library.remove(id) }
-        load()
+        let isOpen = id == library.selected
+        if isOpen { leaveScript() }
+        guard attempt({ removed = try library.remove(id) }) else { return }
+        if isOpen { load() }        // deleting another script leaves this one, and unsaved typing in it, alone
         undoTask?.cancel()
         undoTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(8))
@@ -133,30 +132,42 @@ final class AppModel {
     }
 
     func undoDelete() {
-        guard let r = removed else { return }
-        leaveScript()
-        attempt { try library.restore(r); removed = nil }
+        guard let r = removed, leaveScript(), attempt({ try library.restore(r) }) else { return }
+        removed = nil
         load()
     }
 
     /// Text and Markdown files, picked or dropped. The originals are only read.
     func importFiles(_ urls: [URL]) {
+        var failed: [String] = []
         for url in urls {
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             var used = String.Encoding.utf8
             guard ["txt", "md", "markdown", "text"].contains(url.pathExtension.lowercased()),
                   let content = (try? String(contentsOf: url, encoding: .utf8)) ?? (try? String(contentsOf: url, usedEncoding: &used)) else {
-                problem = L.importFailed(url.lastPathComponent)
+                failed.append(url.lastPathComponent)
                 continue
             }
             addScript(text: content.replacingOccurrences(of: "\r\n", with: "\n"), name: url.deletingPathExtension().lastPathComponent)
         }
+        if !failed.isEmpty { problem = L.importFailed(failed.joined(separator: "”, “")) }
     }
 
-    private func leaveScript() {
+    /// Search looks at titles and contents. Each file is read once per change.
+    func matches(_ script: ScriptInfo, _ search: String) -> Bool {
+        if script.title.localizedStandardContains(search) { return true }
+        if searchable[script.id]?.modified != script.modified {
+            searchable[script.id] = (script.modified, (try? library.text(script.id)) ?? "")
+        }
+        return searchable[script.id]?.text.localizedStandardContains(search) == true
+    }
+
+    /// False when the text couldn't be saved; then this script stays open rather than losing what was typed.
+    @discardableResult
+    private func leaveScript() -> Bool {
         hidePrompter()
-        saveNow()
+        return saveNow()
     }
 
     private func load() {
@@ -165,6 +176,7 @@ final class AppModel {
         isUnreadable = false
         do { text = try library.selected.map(library.text) ?? "" } catch { text = ""; isUnreadable = true }
         laidOutText = text
+        savedText = text
         layout()
         engine.load(position: selected?.position ?? 0)
     }
@@ -179,20 +191,25 @@ final class AppModel {
         }
     }
 
-    func saveNow() {
+    /// True when everything typed is on disk.
+    @discardableResult
+    func saveNow() -> Bool {
         saveTask?.cancel()
-        guard !isUnreadable else { return }
-        layout()
-        if let id = library.selected {
-            if (try? library.text(id)) != text { attempt { try library.save(text, for: id) } }
-            attempt { try library.setPosition(engine.progress, for: id) }
-        } else if canStart {
-            attempt { try library.add(text: text) }     // typing into an empty library starts a script
+        guard !isUnreadable else { return true }
+        if text != laidOutText { layout() }
+        if text != savedText {
+            guard attempt({
+                if let id = library.selected { try library.save(text, for: id) } else { try library.add(text: text) }
+            }) else { return false }
+            savedText = text
         }
+        if let id = library.selected { attempt { try library.setPosition(engine.progress, for: id) } }
+        return true
     }
 
-    private func attempt(_ work: () throws -> Void) {
-        do { try work(); problem = nil } catch { problem = L.saveFailed(error.localizedDescription) }
+    @discardableResult
+    private func attempt(_ work: () throws -> Void) -> Bool {
+        do { try work(); problem = nil; return true } catch { problem = L.saveFailed(error.localizedDescription); return false }
     }
 
     func dismissProblem() { problem = nil }

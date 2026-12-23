@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWindowDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var model: AppModel!
     private var controller: PrompterController!
     private let hotKeys = HotKeyCenter()
@@ -12,6 +12,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
     private var welcome: NSWindow?
     /// Where the user was before opening a window here, so starting a script can hand focus straight back.
     private var previousApp: NSRunningApplication?
+    private var warnedUnsaved = false
 
     private static let website = "https://github.com/Senku24/notch-prompter"
 
@@ -34,6 +35,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         controller.onVisibility = { [weak self] in self?.registerHotKeys() }
         hotKeys.onAction = { [weak self] in self?.controller.perform($0, confirm: true) }
         registerHotKeys()
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(appActivated), name: NSWorkspace.didActivateApplicationNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(windowClosed), name: NSWindow.willCloseNotification, object: nil)
         NSApp.mainMenu = MainMenu.build(target: self)
         buildStatusItem()
 
@@ -49,9 +52,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
         }
     }
 
-    func applicationWillTerminate(_ notification: Notification) {
+    /// If the last changes can't be saved, stay open once and show why. Quitting again goes ahead.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         controller?.hide()
-        model?.saveNow()
+        guard let model, !model.saveNow(), !warnedUnsaved else { return .terminateNow }
+        warnedUnsaved = true
+        showEditor()
+        return .terminateCancel
     }
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
     func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool { true }
@@ -188,21 +195,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWind
 
     /// A Dock icon and a menu bar while there is a window to work in; only the menu bar item otherwise.
     private func present(_ window: NSWindow) {
-        let front = NSWorkspace.shared.frontmostApplication
-        if front?.processIdentifier != ProcessInfo.processInfo.processIdentifier { previousApp = front }
-        window.delegate = self
+        remember(NSWorkspace.shared.frontmostApplication)
         NSApp.setActivationPolicy(.regular)
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)
     }
 
-    func windowWillClose(_ notification: Notification) {
-        if notification.object as? NSWindow === welcome { model.prefs.welcomed = true }
+    private func remember(_ app: NSRunningApplication?) {
+        if let app, app.processIdentifier != ProcessInfo.processInfo.processIdentifier { previousApp = app }
+    }
+
+    @objc private func appActivated(_ note: Notification) {
+        remember(note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)
+    }
+
+    @objc private func windowClosed(_ note: Notification) {
+        if let w = note.object as? NSWindow, w === welcome { model.prefs.welcomed = true }
         DispatchQueue.main.async { [weak self] in self?.leaveDockIfIdle() }
     }
 
+    /// Counts every titled window, the About panel included.
     private func leaveDockIfIdle() {
-        let open = [editor, settings, welcome].contains { $0?.isVisible == true || $0?.isMiniaturized == true }
+        let open = NSApp.windows.contains { $0.styleMask.contains(.titled) && ($0.isVisible || $0.isMiniaturized) }
         if !open { NSApp.setActivationPolicy(.accessory) }
     }
 

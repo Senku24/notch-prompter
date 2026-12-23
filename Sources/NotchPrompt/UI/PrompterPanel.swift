@@ -8,6 +8,7 @@ final class PrompterPanel: NSPanel {
         isFloatingPanel = true
         becomesKeyOnlyIfNeeded = true
         hidesOnDeactivate = false
+        canHide = false                           // ⌘H puts the editor away, never the script someone is reading
         level = .statusBar                        // above the menu bar so it can cover the notch row
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         isOpaque = false

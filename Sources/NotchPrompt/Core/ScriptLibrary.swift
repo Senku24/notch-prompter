@@ -82,55 +82,60 @@ struct ScriptLibrary {
         var info = ScriptInfo(name: name)
         Self.describe(&info, text)
         try write(text, info.id)
-        scripts.insert(info, at: 0)
-        selected = info.id
-        try saveIndex()
+        do { try commit { $0.scripts.insert(info, at: 0); $0.selected = info.id } } catch {
+            try? FileManager.default.removeItem(at: url(info.id))       // or it would come back as an orphan
+            throw error
+        }
         return info.id
     }
 
     mutating func save(_ text: String, for id: UUID) throws {
         guard let i = scripts.firstIndex(where: { $0.id == id }) else { return }
         try write(text, id)
-        Self.describe(&scripts[i], text)
-        scripts[i].modified = Date()
-        try saveIndex()
+        try commit { Self.describe(&$0.scripts[i], text); $0.scripts[i].modified = Date() }
     }
 
     mutating func rename(_ id: UUID, to name: String) throws {
         guard let i = scripts.firstIndex(where: { $0.id == id }) else { return }
         let n = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        scripts[i].name = n.isEmpty ? nil : n
-        try saveIndex()
+        try commit { $0.scripts[i].name = n.isEmpty ? nil : n }
     }
 
     mutating func setPosition(_ words: Double, for id: UUID) throws {
         guard let i = scripts.firstIndex(where: { $0.id == id }), scripts[i].position != words else { return }
-        scripts[i].position = words
-        try saveIndex()
+        try commit { $0.scripts[i].position = words }
     }
 
     struct Removed { var info: ScriptInfo; var text: String; var index: Int }
 
+    /// A script that can't be read leaves the list too, but its file stays on disk and there is nothing to undo.
     mutating func remove(_ id: UUID) throws -> Removed? {
         guard let i = scripts.firstIndex(where: { $0.id == id }) else { return nil }
-        let removed = Removed(info: scripts[i], text: try text(id), index: i)
-        scripts.remove(at: i)
-        if selected == id { selected = scripts.isEmpty ? nil : scripts[min(i, scripts.count - 1)].id }
-        try saveIndex()
-        try? FileManager.default.removeItem(at: url(id))
+        let removed = (try? text(id)).map { Removed(info: scripts[i], text: $0, index: i) }
+        try commit {
+            $0.scripts.remove(at: i)
+            if $0.selected == id { $0.selected = $0.scripts.isEmpty ? nil : $0.scripts[min(i, $0.scripts.count - 1)].id }
+        }
+        if removed != nil { try? FileManager.default.removeItem(at: url(id)) }
         return removed
     }
 
     mutating func restore(_ r: Removed) throws {
         try write(r.text, r.info.id)
-        scripts.insert(r.info, at: min(r.index, scripts.count))
-        selected = r.info.id
-        try saveIndex()
+        try commit { $0.scripts.insert(r.info, at: min(r.index, $0.scripts.count)); $0.selected = r.info.id }
     }
 
     mutating func select(_ id: UUID?) { selected = id; try? saveIndex() }
 
     // MARK: Files
+
+    /// The list in memory changes only once the new one is on disk.
+    private mutating func commit(_ change: (inout ScriptLibrary) -> Void) throws {
+        var next = self
+        change(&next)
+        try next.saveIndex()
+        self = next
+    }
 
     private func write(_ text: String, _ id: UUID) throws {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

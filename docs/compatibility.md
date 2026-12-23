@@ -1,41 +1,42 @@
-# Compatibility & verification
+# Compatibility and verification
 
-Build host: Apple M4, macOS 27.0.1 (26A434), Xcode 27.2. Deployment target macOS 14.0.
+## NotchPrompt 2.0, observed 2026-12-23
 
-## Automated (observed)
-| Check | Result |
-|---|---|
-| Unit tests (engine, geometry, wrapping, storage, prefs) | **20/20 pass** |
-| Hover = 50% of base; leaving restores latest base | pass (unit) |
-| Speed change while hovered applies ½ of the *new* base | pass (unit) |
-| Pause beats hover and speed changes; resume at same position | pass (unit) |
-| Leaving while paused stays paused | pass (unit) |
-| Stops at final line, Replay restarts | pass (unit) |
-| Script atomic write + reload (store round-trip) | pass (unit; real relaunch **untested**, see below) |
-| Notch geometry from `safeAreaInsets` + auxiliary areas (14" MBP-like numbers) | pass (unit, synthetic values — not a real notch) |
+The session used macOS 27.2 with one notchless external display. The deployment target is macOS 14.0. Voice following requires macOS 26 or later.
 
-## Live display observations
-Only one display was available: **Dell S2725QC 3840×2160 (looks like 1920×1080), external, notchless**.
+| Check | Evidence |
+| --- | --- |
+| Placement | The overlay opened flush with the top edge, centered above the menu bar. |
+| Focus | The frontmost app kept keyboard focus. |
+| Shortcut registration | All six default shortcuts registered. The probe checked registration. |
+| Recorded voice | The sandboxed Debug app followed a recorded 60-word script to the end and waited through an off-script remark. The engine reached 62 of 62 reading beats, including two blank lines. |
+| Reading performance | About 4 to 8% CPU and 21 MB while reading in an optimised build. |
+| Unit tests | 14 passed. The suite covers the engine, geometry, matcher, text layout, library and preferences. |
 
-| Config | Placement | Panel window state | Focus stays in meeting | Hidden from capture | Click-to-pause / ± / hover (real input) | Relaunch keeps script |
-|---|---|---|---|---|---|---|
-| External notchless (Dell, macOS 27.0.1) | **Observed**: 480×153 pt, x=720 (centered), y=0 — flush with the screen top, covering the menu-bar row | **Observed**: layer 25 (above menu bar), `sharingState = 0` (none) | **Untested** — desktop session was locked (`CGSSessionScreenIsLocked=1`), frontmost app read `loginwindow` | **Untested** — needs unlocked session + a real capture/meeting app | **Untested** | **Untested** (covered by unit round-trip only) |
-| Built-in notched MacBook (14"/16") | **Untested** (no notched Mac available) | Untested | Untested | Untested | Untested | Untested |
-| Notchless built-in / mirrored / mixed-DPI | Untested | Untested | Untested | Untested | Untested | Untested |
+### Open checks
 
-`sharingState = 0` shows the app *requested* exclusion; it does **not** prove every capture path honours it. Apple's ScreenCaptureKit has been reported to ignore `NSWindow.sharingType = .none` on recent macOS releases, so "undetectable" must be confirmed per meeting app (Zoom, Meet, Teams, QuickTime).
+| Check | Status |
+| --- | --- |
+| Physical notch | Only synthetic geometry and Debug simulation have been checked. |
+| Capture exclusion in Zoom, Meet, Teams and QuickTime | Unverified. A sharing state of 0 records the app's request. The panel can still appear in a capture. Share one window and test the audience view. |
+| Live microphone | Unverified. The recorded input bypasses the microphone and its permission prompt. Test permission, first-use model download, live input and release on pause, minimize and finish in signed packages. |
+| macOS 14 and 15 | Unverified on hardware. Timed reading is targeted at both versions. |
+| Languages written without spaces | Voice following leaves out Chinese, Cantonese, Japanese, Thai, Lao, Khmer and Burmese, because pacing and matching work word by word. Timed reading counts such a line as one word, so its pace is off. |
+| Other live checks | Built-in notchless, mirrored and mixed-DPI displays, real click, speed and hover input, script persistence across an actual relaunch and full VoiceOver navigation remain unverified here. |
 
-## Overlay v2 (2.md) — observed
-- Wrap-around layout: panel flush with screen top, 480 pt wide, header row = notch/menu-bar height with Edit (left) and Minimize (right) buttons beside the notch, text starts below it; hover grows it +48×+10 pt with text unmoved.
-- End of script: 5 s draining timer + pause button; unpaused → on a real run the panel collapsed to its pill (120×30) and left the screen ~5 s after the last line (**observed** via window list on the Dell). Pause-click path is unit-tested; real click **untested**.
-- Pop-out / minimize / hover animations and translucency: implemented, **not visually observed live** (locked session); layout checked via offscreen render only.
+Use [verify.sh](../scripts/verify.sh) with an unlocked desktop for the focus, placement, registration and recorded-audio checks. Use the [test command](../AGENTS.md) for the unit suite.
 
-## Launch animation (3.md) — observed, Release build, Dell
-Frames sampled every ~120 ms after launching `NotchPrompt.app` with a saved script (no flags): 258×83 → 470×164 → 493×173 (overshoot) → 480×168 settled, all at y=0. Collapses to a 120×30 pill and leaves the screen after the script + 5 s timer. Glass tint lowered to 16% over an 85% blur (visual result **not seen live**).
+## NotchPrompt 0.9, historical observations
 
-## To finish the acceptance run (≈5 min, unlocked desktop)
-1. `scripts/verify.sh` → expect `focus kept` and `sharing 0`.
-2. With a meeting app frontmost, start from the menu-bar item; type into the meeting window — keystrokes must still land there. Click the panel text (pause), `+`/`−`, hover/leave; the meeting window must stay key.
-3. Hover, press `+`/`−` → rate follows ½ of new base. Pause, leave → stays paused.
-4. Quit and relaunch → script and speed/font restored.
-5. Start a screen share / recording of the display and confirm the panel is absent. Repeat on a notched MacBook and record the results here.
+These results describe 0.9 builds on an Apple M4. The external Dell S2725QC was 3840 × 2160 with a 1920 × 1080 logical desktop. The earlier session used macOS 27.0.1 and Xcode 27.2.
+
+| Check | 0.9 result |
+| --- | --- |
+| Unit suite | 20 of 20 passed in the recorded 0.9 run. |
+| Hover and pace | Unit checks covered half speed on hover, changes to base speed during hover and restoring the latest speed afterward. |
+| Pause and replay | Unit checks covered pause overriding hover or speed, resuming at the same position, finishing at the last line and restarting on replay. |
+| Storage | Atomic write and reload passed a unit round trip. Relaunch was unverified. |
+| Notch geometry | Passed with synthetic 14-inch MacBook values. |
+| External display | An earlier panel was 480 × 153 pt, centered at the screen top, at layer 25 with sharing state 0. The session was locked and focus and capture were unverified in this run. |
+| Later 0.9 overlay | The old 480 pt shell grew 48 × 10 pt on hover. Layout was checked in an offscreen render. Live pointer interaction and translucency were unverified. |
+| Later 0.9 launch and close | Release window sampling showed a top-anchored frame expanding to 480 × 168 pt, then collapsing to a 120 × 30 pt pill after the last line and the five-second timer. This measured window geometry. |

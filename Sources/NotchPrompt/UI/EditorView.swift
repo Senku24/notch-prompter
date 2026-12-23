@@ -40,9 +40,7 @@ private struct ScriptList: View {
     let search: String
 
     private var scripts: [ScriptInfo] {
-        search.isEmpty ? model.library.scripts : model.library.scripts.filter {
-            $0.title.localizedStandardContains(search) || ((try? model.library.text($0.id)) ?? "").localizedStandardContains(search)
-        }
+        search.isEmpty ? model.library.scripts : model.library.scripts.filter { model.matches($0, search) }
     }
 
     var body: some View {

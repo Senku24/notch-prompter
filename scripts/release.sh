@@ -40,7 +40,7 @@ codesign --verify --deep --strict "$APP"
 echo "▸ Check permissions"
 # Exactly these, nothing more: no network, no camera, no screen recording, no debugging.
 WANT="com.apple.security.app-sandbox com.apple.security.device.audio-input com.apple.security.files.user-selected.read-only"
-HAVE=$(codesign -d --entitlements - --xml "$APP" 2>/dev/null | plutil -convert json -o - - | python3 -c 'import json,sys; print(*sorted(json.load(sys.stdin)))')
+HAVE=$(codesign -d --entitlements - --xml "$APP" 2>/dev/null | plutil -convert json -o - - | python3 -c 'import json,sys; print(*sorted(k for k, v in json.load(sys.stdin).items() if v is not False))')
 [ "$HAVE" = "$WANT" ] || { echo "✗ entitlements differ:\n  $HAVE"; exit 1; }
 [ -f "$APP/Contents/Resources/PrivacyInfo.xcprivacy" ] || { echo "✗ privacy manifest missing"; exit 1; }
 [ "$(lipo -archs "$APP/Contents/MacOS/$NAME" | tr ' ' '\n' | sort | xargs)" = "arm64 x86_64" ] || { echo "✗ not universal"; exit 1; }
@@ -59,14 +59,16 @@ fi
 
 echo "▸ Package"
 ditto -c -k --keepParent "$APP" "dist/$FILE.zip"
-STAGE=$(mktemp -d); ditto "$APP" "$STAGE/$NAME.app"; ln -s /Applications "$STAGE/Applications"
+STAGE=$(mktemp -d); trap 'rm -rf "$STAGE"' EXIT; ditto "$APP" "$STAGE/$NAME.app"; ln -s /Applications "$STAGE/Applications"
 cp docs/INSTALL.txt "$STAGE/Read Me.txt"
 hdiutil create -quiet -volname "$NAME $VERSION" -srcfolder "$STAGE" -ov -format UDZO "dist/$FILE.dmg"
 if [ "$ID" != "-" ]; then
   codesign --sign "$ID" --timestamp "dist/$FILE.dmg"
   notarize "dist/$FILE.dmg"
   xcrun stapler staple -q "dist/$FILE.dmg"
-  spctl --assess --type open --context context:primary-signature "dist/$FILE.dmg" && spctl --assess --type execute "$APP" && echo "  Gatekeeper accepts it ✓"
+  spctl --assess --type open --context context:primary-signature "dist/$FILE.dmg"     # each on its own line, so a refusal stops the script
+  spctl --assess --type execute "$APP"
+  echo "  Gatekeeper accepts it ✓"
 fi
 
 (cd dist && shasum -a 256 *.zip *.dmg > SHA256SUMS)

@@ -20,6 +20,7 @@ struct WelcomeView: View {
                 GridRow { keys(.pause); Text(L.welcomePause) }
                 GridRow { Keycap(L.scrollWord).gridColumnAlignment(.trailing); Text(L.welcomeScroll) }
             }
+            .fixedSize(horizontal: false, vertical: true)
             Label(L.sharingNote, systemImage: "rectangle.inset.filled.and.person.filled")
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             HStack {
