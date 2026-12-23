@@ -1,0 +1,63 @@
+<!doctype html><html><head><meta charset="utf-8"><title>NotchPrompt 2.0 concept</title><style>
+:root{--g:#59d9ff}
+*{box-sizing:border-box}body{margin:0;font:13px/1.45 var(--font-sans,-apple-system,system-ui,sans-serif);color:var(--foreground,#ddd)}
+h2{font-size:15px;margin:28px 0 4px;font-weight:600}h2:first-child{margin-top:0}p.n{margin:0 0 12px;color:var(--muted-foreground,#888)}
+.states{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
+.cap{margin:6px 2px 0;font-size:12px;color:var(--muted-foreground,#888)}.cap b{color:var(--foreground,#ddd);font-weight:600}
+.desk{height:196px;border-radius:10px;overflow:hidden;background:linear-gradient(135deg,#31506e,#6a5476 60%,#a8705f);display:flex;justify-content:center;align-items:flex-start}
+.ov{width:316px;background:rgba(18,20,28,.72);border-radius:0 0 22px 22px;color:#fff;border:1px solid rgba(255,255,255,.12);border-top:0}
+.hd{height:28px;display:flex;justify-content:space-between;align-items:center;padding:0 16px}
+.nt{width:112px;height:28px;background:#000;border-radius:0 0 9px 9px}
+.b{width:20px;height:20px;border-radius:50%;background:rgba(255,255,255,.15);display:inline-flex;align-items:center;justify-content:center;font-size:11px;flex:none}
+.tx{height:94px;padding-top:9px;text-align:center;font-weight:600;font-size:17px;line-height:26px}
+.tx div:nth-child(1){text-shadow:0 0 9px rgba(89,217,255,.75)}.tx div:nth-child(2){opacity:.5}.tx div:nth-child(3){opacity:.26}
+.ft{height:38px;display:flex;align-items:center;gap:8px;padding:0 24px 8px;font-size:11px;font-variant-numeric:tabular-nums}
+.bar{flex:1;height:3px;border-radius:2px;background:rgba(255,255,255,.18)}.bar i{display:block;height:3px;border-radius:2px;background:linear-gradient(90deg,#59d9ff,#a68cff,#ff73bf)}
+.pill{background:var(--g);color:#06202a;border-radius:11px;padding:3px 11px;font-weight:600}.pill.q{background:rgba(255,255,255,.15);color:#fff}
+.sp{flex:1}
+.win{border:1px solid var(--border,#444);border-radius:10px;overflow:hidden;background:var(--card,#1e1e1e)}
+.tb{display:flex;align-items:center;gap:6px;padding:9px 12px;border-bottom:1px solid var(--border,#444);font-weight:600}
+.tb i{width:10px;height:10px;border-radius:50%;background:var(--border,#555)}.tb span{margin-left:8px}
+.ed{display:grid;grid-template-columns:172px 1fr;min-height:270px}
+.sb{border-right:1px solid var(--border,#444);padding:10px;display:flex;flex-direction:column;gap:3px}
+.it{padding:6px 8px;border-radius:6px}.it small{display:block;color:var(--muted-foreground,#888)}.it.on{background:var(--secondary,#333)}
+.f{border:1px solid var(--border,#444);border-radius:6px;padding:4px 8px;color:var(--muted-foreground,#888);margin-bottom:6px}
+.mn{display:flex;flex-direction:column;padding:14px;gap:10px;min-width:0}.mn .t{font-size:16px;font-weight:600}.mn .c{flex:1}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.seg{display:inline-flex;border:1px solid var(--border,#444);border-radius:6px;overflow:hidden}
+.seg span{padding:3px 10px}.seg .on{background:var(--secondary,#333);font-weight:600}
+.btn{border:1px solid var(--border,#444);border-radius:7px;padding:5px 12px}.btn.p{background:var(--primary,#0a84ff);color:var(--primary-foreground,#fff);border-color:transparent;font-weight:600}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;align-items:start}
+.st{padding:4px 14px 10px}.st>div{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--border,#444)}.st>div:last-child{border:0}
+kbd{font:12px var(--font-mono,monospace);border:1px solid var(--border,#444);border-radius:5px;padding:2px 7px;white-space:nowrap}
+.mu{color:var(--muted-foreground,#888)}
+@media(max-width:480px){.ed{grid-template-columns:1fr}.sb{border-right:0;border-bottom:1px solid var(--border,#444)}.states{grid-template-columns:1fr}}
+</style></head><body>
+<h2>Prompter</h2><p class="n">Same notch pop-out and glass as V1. New: countdown, resume, scroll to move, time left.</p>
+<div class="states" id="s"></div>
+<h2>Editor</h2><p class="n">A script library on the left. Pace can be a speed or a target length.</p>
+<div class="win"><div class="tb"><i></i><i></i><i></i><span>NotchPrompt</span></div><div class="ed">
+<div class="sb"><div class="f">Search</div><div class="it on">Product demo<small>420 words, 3:00</small></div><div class="it">Interview intro<small>96 words, 0:41</small></div><div class="it">Weekly update<small>210 words, 1:30</small></div><div class="sp"></div><div class="row"><span class="btn">New</span><span class="btn">Import…</span></div></div>
+<div class="mn"><div class="t">Product demo</div><div class="c">Thanks for joining. Today I want to show you how the new dashboard works, starting with the part most of you asked about.<br><br>First, the overview…</div>
+<div class="row"><span class="seg"><span>Speed</span><span class="on">Length</span></span><span class="btn">3:00</span><span class="mu">420 words at 140 wpm</span></div>
+<div class="row"><span class="mu">Paused at 38%</span><span class="sp"></span><span class="btn">Start Over</span><span class="btn p">Resume</span></div></div></div></div>
+<h2>Settings and menu</h2><p class="n">One place for every option. The menu shows shortcuts so they are easy to learn.</p>
+<div class="two"><div class="win"><div class="tb"><span style="margin:0">Settings: Prompter</span></div><div class="st">
+<div>Width<span class="seg"><span>S</span><span class="on">M</span><span>L</span></span></div><div>Lines shown<span class="seg"><span>2</span><span class="on">3</span><span>4</span><span>5</span></span></div><div>Text size<span class="mu">22 pt</span></div><div>Glass opacity<span class="mu">Medium</span></div><div>Countdown<span class="seg"><span>Off</span><span class="on">3 s</span><span>5 s</span></span></div><div>Display<span class="btn">Automatic (notch first)</span></div></div></div>
+<div class="win"><div class="tb"><span style="margin:0">Menu bar</span></div><div class="st">
+<div>Resume “Product demo”<kbd>⌃⌥P</kbd></div><div>Pause<kbd>⌃⌥Space</kbd></div><div>Slower / Faster<kbd>⌃⌥← →</kbd></div><div>Back / Forward a line<kbd>⌃⌥↑ ↓</kbd></div><div>Open Editor…<span></span></div><div>Settings…<kbd>⌘,</kbd></div><div>Quit NotchPrompt<kbd>⌘Q</kbd></div></div></div></div>
+<h2>First run</h2><p class="n">One screen, then a practice script in the notch.</p>
+<div class="win"><div class="mn" style="padding:18px"><div class="t">Read your script while looking at the camera</div>
+<div>Press <kbd>⌃⌥P</kbd> to show or hide the prompter, and <kbd>⌃⌥Space</kbd> to pause. Scroll over the text to move.</div>
+<div class="mu">Sharing your screen? Share one window, not the whole display. NotchPrompt asks macOS to keep it out of recordings, but some apps may still show it, so try a test call first.</div>
+<div class="row"><span class="sp"></span><span class="btn">Write a Script</span><span class="btn p">Try a Practice Script</span></div></div></div>
+<script>
+const L=['Today I want to show you','how the new dashboard works,','starting with the part most'];
+const bar=p=>`<span class="bar"><i style="width:${p}%"></i></span>`,b=t=>`<span class="b">${t}</span>`;
+const S=[['Countdown','Starts after 3, 2, 1. Click to skip.','<div style="font-size:34px;line-height:46px">3</div><div style="opacity:.8">Today I want to show you</div>',`<span>Click to start now</span><span class="sp"></span><span>140 wpm</span>`],
+['Reading','Progress and time left.',0,`${bar(38)}<span>1:52 left</span>`],
+['Pointer over the prompter','Half speed, controls appear.',0,`${b('−')}<span>140 wpm</span>${b('+')}<span class="sp"></span><span style="color:var(--g)">½ speed</span>${b('❚❚')}`],
+['Scrolling with two fingers','Moves through the script, then carries on.',0,`<span style="color:var(--g)">↕ Line 14 of 38</span>${bar(37)}`],
+['Paused','Click the text or press ⌃⌥Space.',0,`<span style="color:#ffb14a">❚❚ Paused</span><span class="sp"></span><span class="pill q">Start Over</span><span class="pill">Resume</span>`],
+['Finished','Closes after 5 s unless you keep it open.',`<div>Thank you for your time.</div><div>&nbsp;</div><div>&nbsp;</div>`,`${bar(60)}<span>3s</span><span class="pill q">Keep Open</span><span class="pill">Replay</span>`]];
+document.getElementById('s').innerHTML=S.map(([t,d,x,f])=>`<div><div class="desk"><div class="ov"><div class="hd">${b('✎')}<span class="nt"></span>${b('–')}</div><div class="tx">${x||L.map(l=>`<div>${l}</div>`).join('')}</div><div class="ft">${f}</div></div></div><div class="cap"><b>${t}.</b> ${d}</div></div>`).join('');
+</script></body></html>

@@ -1,6 +1,8 @@
 name: Release
 
-# Push a tag like v0.9.0-beta.1 to build, test, package and publish a GitHub (pre)release.
+# Push a tag such as v2.0.0 to test, build, package and publish a GitHub release.
+# With the secrets below the build is signed with Developer ID and notarized; without them it is ad-hoc signed.
+#   DEVELOPER_ID_P12 (base64), DEVELOPER_ID_PASSWORD, SIGN_IDENTITY, NOTARY_KEY_P8, NOTARY_KEY_ID, NOTARY_ISSUER
 on:
   push:
     tags: ['v*']
@@ -10,29 +12,53 @@ permissions:
 
 jobs:
   release:
-    runs-on: macos-15
+    runs-on: macos-26
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
     steps:
       - uses: actions/checkout@v4
+      - run: brew install xcodegen
 
-      - name: Install XcodeGen
-        run: brew install xcodegen
-
-      - name: Test, build, sign and package
-        # Without secrets this is an ad-hoc (unsigned-identity) beta build.
-        # Set the SIGN_IDENTITY repository secret to a Developer ID to sign with it.
-        env:
-          SIGN_IDENTITY: ${{ secrets.SIGN_IDENTITY }}
-        run: scripts/release.sh
-
-      - name: Publish GitHub release
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: The tag matches the app's version
         run: |
-          TAG="${GITHUB_REF_NAME}"
-          PRE=""
-          [[ "$TAG" == *-* ]] && PRE="--prerelease"   # v0.9.0-beta.1 → pre-release
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/* --clobber
-          else
-            gh release create "$TAG" dist/* --title "NotchPrompt $TAG" --generate-notes $PRE
-          fi
+          grep -q "MARKETING_VERSION: \"$(echo "${TAG#v}" | cut -d- -f1)\"" project.yml
+
+      - name: Import the Developer ID certificate
+        env:
+          P12: ${{ secrets.DEVELOPER_ID_P12 }}
+          P12_PASSWORD: ${{ secrets.DEVELOPER_ID_PASSWORD }}
+          IDENTITY: ${{ secrets.SIGN_IDENTITY }}
+          KEY_P8: ${{ secrets.NOTARY_KEY_P8 }}
+          KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          ISSUER: ${{ secrets.NOTARY_ISSUER }}
+        run: |
+          if [ -z "$P12" ]; then echo "No certificate configured: building ad-hoc."; exit 0; fi
+          if [ -z "$IDENTITY" ] || [ -z "$KEY_P8" ] || [ -z "$KEY_ID" ] || [ -z "$ISSUER" ]; then echo "SIGN_IDENTITY, NOTARY_KEY_P8, NOTARY_KEY_ID and NOTARY_ISSUER are needed too."; exit 1; fi
+          KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"; PASS=$(uuidgen)
+          security create-keychain -p "$PASS" "$KEYCHAIN"
+          security set-keychain-settings -lut 3600 "$KEYCHAIN"
+          security unlock-keychain -p "$PASS" "$KEYCHAIN"
+          echo "$P12" | base64 --decode > "$RUNNER_TEMP/id.p12"
+          security import "$RUNNER_TEMP/id.p12" -k "$KEYCHAIN" -P "$P12_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$PASS" "$KEYCHAIN" >/dev/null
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+          rm "$RUNNER_TEMP/id.p12"
+          echo "$KEY_P8" > "$RUNNER_TEMP/notary.p8"
+          { echo "SIGN_IDENTITY=$IDENTITY"; echo "NOTARY_KEY=$RUNNER_TEMP/notary.p8"; echo "NOTARY_KEY_ID=$KEY_ID"; echo "NOTARY_ISSUER=$ISSUER"; } >> "$GITHUB_ENV"
+
+      - run: scripts/release.sh
+
+      - name: Publish
+        run: |
+          VERSION="$(echo "${TAG#v}" | cut -d- -f1)"; NOTES="docs/RELEASE_NOTES_$VERSION.md"
+          if [ -n "${SIGN_IDENTITY:-}" ]; then S="This build is signed with Developer ID and notarized by Apple."
+          else S="This build is not notarized. macOS blocks it the first time; the Read Me in the download shows how to open it."; fi
+          sed "s|<!-- SIGNING -->|$S|" "$NOTES" > "$RUNNER_TEMP/notes.md"
+          ARGS=(--title "NotchPrompt ${TAG#v}" --notes-file "$RUNNER_TEMP/notes.md")
+          [[ "$TAG" == *-* ]] && ARGS+=(--prerelease)
+          gh release view "$TAG" >/dev/null 2>&1 && gh release upload "$TAG" dist/* --clobber || gh release create "$TAG" dist/* "${ARGS[@]}"
+
+      - name: Clean up
+        if: always()
+        run: rm -f "$RUNNER_TEMP/notary.p8" "$RUNNER_TEMP/id.p12"; security delete-keychain "$RUNNER_TEMP/signing.keychain-db" 2>/dev/null || true

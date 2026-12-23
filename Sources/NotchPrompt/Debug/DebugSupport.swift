@@ -1,0 +1,97 @@
+#if DEBUG
+import AppKit
+import SwiftUI
+
+/// Development only: `-demo YES` runs on throwaway data, `-snapshots overlay` or `-snapshots windows` walks through every state and writes PNGs, then quits.
+@MainActor
+enum DebugSupport {
+    static var isDemo: Bool { UserDefaults.standard.bool(forKey: "demo") }
+
+    static func model() -> AppModel? {
+        guard isDemo else { return nil }
+        let name = "NotchPromptDemo-" + (UserDefaults.standard.string(forKey: "snapshots") ?? "run"), defaults = UserDefaults(suiteName: name)!
+        defaults.removePersistentDomain(forName: name)
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(name)
+        try? FileManager.default.removeItem(at: root)
+        var library = ScriptLibrary(root: root)
+        _ = try? library.add(text: "Hi, I'm glad we could do this today.\nBefore we start, a quick word about how the interview works.", name: "Interview intro")
+        _ = try? library.add(text: "Good morning everyone. Three updates this week.\n\nFirst, the beta is out and the first reports are good.", name: "Weekly update")
+        _ = try? library.add(text: """
+        Thanks for joining. Today I want to show you how the new dashboard works, starting with the part most of you asked about.
+
+        First, the overview. Every number on this page updates while you watch, so you can keep it open during a launch.
+
+        Then we'll look at reports, and how to share one with your team in two clicks.
+        """, name: "Product demo")
+        let prefs = Preferences(defaults: defaults)
+        prefs.welcomed = true
+        let model = AppModel(library: library, prefs: prefs)
+        return model
+    }
+
+    /// Returns true when it takes over the launch.
+    static func run(model: AppModel, controller: PrompterController, app: AppDelegate) -> Bool {
+        if let part = UserDefaults.standard.string(forKey: "snapshots") { Task { await snapshots(part, model, controller, app) }; return true }
+        if UserDefaults.standard.bool(forKey: "autoStart") { controller.show(); return true }
+        return false
+    }
+
+    private static func snapshots(_ part: String, _ m: AppModel, _ c: PrompterController, _ app: AppDelegate) async {
+        let out = FileManager.default.temporaryDirectory.appendingPathComponent("snapshots-" + part)
+        try? FileManager.default.removeItem(at: out)
+        try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
+        func wait(_ s: Double) async { try? await Task.sleep(for: .seconds(s)) }
+        func panel(_ name: String) { NSApp.windows.first { $0 is PrompterPanel }.map { save($0, out, name) } }
+
+        if part == "voice" {
+            m.voice = true
+            c.show()
+            NSApp.windows.forEach { $0.sharingType = .readOnly }
+            for i in 0..<40 {
+                await wait(1)
+                print(i, m.voiceFollower.state, m.engine.phase, "\(Int(m.engine.progress))/\(Int(m.engine.totalWeight))")
+                if i == 12 || i == 20 { panel("voice-\(i)") }
+                if m.engine.phase == .finished || m.engine.phase == .idle { break }
+            }
+            m.checkHotKeys(); print("shortcuts refused:", m.unavailableHotKeys.map(\.rawValue))
+        } else if part == "overlay" {
+        c.show()
+        NSApp.windows.forEach { $0.sharingType = .readOnly }      // so our own capture sees the panel
+        for i in 0..<8 { await wait(0.06); panel("open-\(i)") }
+        await wait(0.8); panel("countdown")
+        await wait(2.6); panel("reading")
+        for i in 0..<6 { await wait(0.35); panel("glide-\(i)") }
+        c.perform(.faster, confirm: true); await wait(0.3); panel("speed")
+        await wait(1.3); c.debugHover(true); await wait(0.5); panel("controls"); c.debugHover(false)
+        c.perform(.pause); await wait(0.4); panel("paused")
+        c.perform(.pause); m.engine.seek(to: m.engine.totalWeight - 1); await wait(1.8); panel("finished")
+        c.hide(); for i in 0..<5 { await wait(0.06); panel("close-\(i)") }
+        await wait(0.5)
+        m.lines = 5; m.width = .large; m.countdown = 0; c.show(); await wait(1.5); panel("large"); c.hide(); await wait(0.5)
+        m.lines = 2; m.width = .small; c.show(); await wait(1.5); c.perform(.pause); await wait(0.3); panel("small"); c.hide(); await wait(0.5)
+        } else {
+        app.showEditor(); app.showSettings(); app.showWelcome(); await wait(1.2)
+        for w in NSApp.windows where w.isVisible {
+            NSApp.activate(ignoringOtherApps: true); w.makeKeyAndOrderFront(nil); await wait(0.4)      // active colours
+            if w.frameAutosaveName == "Editor2" { save(w, out, "editor") }
+            if w.title == L.welcomeMenu { save(w, out, "welcome") }
+            guard let tabs = w.contentViewController as? NSTabViewController else { continue }
+            for i in tabs.tabViewItems.indices { tabs.selectedTabViewItemIndex = i; await wait(0.7); save(w, out, "settings-\(i)") }
+        }
+        }
+        print("snapshots: \(out.path)")
+        NSApp.terminate(nil)
+    }
+
+    /// An app may capture its own windows without Screen Recording access; the public call for it is gone, the symbol isn't.
+    private static func save(_ window: NSWindow, _ folder: URL, _ name: String) {
+        typealias Capture = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
+        guard let symbol = dlsym(dlopen(nil, RTLD_NOW), "CGWindowListCreateImage") else { return }
+        let f = window.frame, top = NSScreen.screens[0].frame.maxY
+        let bounds = CGRect(x: f.minX, y: top - f.maxY, width: f.width, height: f.height)
+        let image = unsafeBitCast(symbol, to: Capture.self)(bounds, 1 << 3, UInt32(window.windowNumber), 1 << 0)?.takeRetainedValue()
+        guard let image, let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else { print("no image: \(name)"); return }
+        try? png.write(to: folder.appendingPathComponent(name + ".png"))
+    }
+}
+#endif

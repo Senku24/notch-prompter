@@ -13,7 +13,6 @@ struct NotchGeometry: Equatable {
     /// Screen y of the screen's top edge (the overlay is flush with it).
     var topY: CGFloat
 
-    static let collapsedPillWidth: CGFloat = 120
 
     init(screenFrame: CGRect, visibleFrame: CGRect, safeAreaTop: CGFloat,
          auxiliaryTopLeft: CGRect?, auxiliaryTopRight: CGRect?) {
@@ -31,15 +30,12 @@ struct NotchGeometry: Equatable {
         }
     }
 
+    /// Where the shell comes from and goes back to: the housing itself, or the screen edge on a display without one.
+    var tucked: CGSize { hasNotch ? CGSize(width: notchWidth, height: headerHeight) : CGSize(width: 120, height: 0) }
+
     /// Top-anchored, horizontally centered frame: header row + body.
     func frame(width: CGFloat, bodyHeight: CGFloat) -> CGRect {
         let h = headerHeight + bodyHeight
         return CGRect(x: centerX - width / 2, y: topY - h, width: width, height: h)
-    }
-
-    /// Frame the pop-out starts from / minimizes into: exactly the housing, or a small pill in the menu bar.
-    var collapsedFrame: CGRect {
-        let w = hasNotch ? notchWidth : Self.collapsedPillWidth
-        return CGRect(x: centerX - w / 2, y: topY - headerHeight, width: w, height: headerHeight)
     }
 }

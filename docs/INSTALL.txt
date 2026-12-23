@@ -1,22 +1,42 @@
-NotchPrompt — beta
+NotchPrompt 2.0
+macOS 14 or later on Apple silicon or Intel
 
-INSTALL
-1. Drag NotchPrompt onto the Applications folder.
-2. Open Applications and launch NotchPrompt. It lives in the menu bar and pops out from the notch.
-3. Write or paste your script in the editor, then press Start.
+Check the release notes to see which build you downloaded.
 
-FIRST LAUNCH (beta builds are not notarized by Apple yet)
-macOS may say NotchPrompt "cannot be opened because Apple cannot check it" or "is damaged".
-  • System Settings → Privacy & Security → scroll to Security → "Open Anyway" next to NotchPrompt → confirm.
-  • Or in Terminal:   xattr -dr com.apple.quarantine /Applications/NotchPrompt.app
+SIGNED AND NOTARIZED BUILD
 
-VERIFY THE DOWNLOAD
-  shasum -a 256 NotchPrompt-*.dmg
-Compare the result with SHA256SUMS on the release page.
+1. Drag NotchPrompt to the Applications folder.
+2. Open NotchPrompt from Applications. If macOS asks, click Open.
 
-PRIVACY
-No accounts, no network access, no screen-capture or camera permissions. Your script stays on this Mac in:
-  ~/Library/Containers/dev.notchprompt.NotchPrompt/Data/Library/Application Support/NotchPrompt/script.txt
+UNSIGNED BETA BUILD
 
-FEEDBACK
+These steps also apply to an ad hoc signed beta without a Developer ID.
+Only continue if you trust the download. To check the DMG, run
+shasum -a 256 NotchPrompt-*.dmg in the download folder and compare the
+result with SHA256SUMS on the GitHub release page. If the checksum
+differs or macOS reports damage or malware, stop.
+
+1. Drag NotchPrompt to the Applications folder and try to open it there.
+2. If macOS cannot verify the developer or check the app for malicious
+   software, dismiss the alert. If the app opens, skip to First Use.
+3. Open System Settings > Privacy & Security and scroll down to Security.
+4. Click Open Anyway next to NotchPrompt. Authenticate if prompted,
+   then click Open to confirm.
+
+FIRST USE
+
+Choose Try the Practice Script or Write a Script. Look for the icon with
+left-aligned lines in the menu bar. Click it to open the editor, start
+or minimize the prompter, change settings or quit.
+
+Control-Command-P shows or hides the prompter.
+Control-Command-Return pauses or resumes reading.
+
+The prompter may appear in a screen share or recording. Share a single
+window and test first.
+
+Releases
+https://github.com/Senku24/notch-prompter/releases
+
+Help and feedback
 https://github.com/Senku24/notch-prompter/issues
