@@ -1,4 +1,4 @@
-# NotchPrompt toolkit
+# CueRafter toolkit
 
 Local tools inspected on 2026-12-23. The current Mac reports macOS 27.2.1, Apple silicon and 16 GB RAM. The [compatibility record](docs/compatibility.md) describes the earlier test session on macOS 27.2. Recheck versions when changing host or CI runner.
 

@@ -1,26 +1,26 @@
-NotchPrompt 2.0
+CueRafter 2.0
 macOS 14 or later on Apple silicon or Intel
 
 Check the release notes to see which build you downloaded.
 
 SIGNED AND NOTARIZED BUILD
 
-1. Drag NotchPrompt to the Applications folder.
-2. Open NotchPrompt from Applications. If macOS asks, click Open.
+1. Drag CueRafter to the Applications folder.
+2. Open CueRafter from Applications. If macOS asks, click Open.
 
 UNSIGNED BETA BUILD
 
 These steps also apply to an ad hoc signed beta without a Developer ID.
 Only continue if you trust the download. To check the DMG, run
-shasum -a 256 NotchPrompt-*.dmg in the download folder and compare the
+shasum -a 256 CueRafter-*.dmg in the download folder and compare the
 result with SHA256SUMS on the GitHub release page. If the checksum
 differs or macOS reports damage or malware, stop.
 
-1. Drag NotchPrompt to the Applications folder and try to open it there.
+1. Drag CueRafter to the Applications folder and try to open it there.
 2. If macOS cannot verify the developer or check the app for malicious
    software, dismiss the alert. If the app opens, skip to First Use.
 3. Open System Settings > Privacy & Security and scroll down to Security.
-4. Click Open Anyway next to NotchPrompt. Authenticate if prompted,
+4. Click Open Anyway next to CueRafter. Authenticate if prompted,
    then click Open to confirm.
 
 FIRST USE

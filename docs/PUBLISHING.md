@@ -1,4 +1,4 @@
-# Publish NotchPrompt
+# Publish CueRafter
 
 Run the Terminal commands from the repository root. Replace `TEAMID` with your Apple Developer team ID and `NAME` with the name shown in your signing identity.
 
@@ -34,7 +34,7 @@ xcrun notarytool history --keychain-profile notchprompt
 
 ## 3. Build the signed direct download
 
-Quit NotchPrompt. Use the signing identity from step 1 and the keychain profile from step 2.
+Quit CueRafter. Use the signing identity from step 1 and the keychain profile from step 2.
 
 ```sh
 SIGN_IDENTITY="Developer ID Application: NAME (TEAMID)" NOTARY_PROFILE=notchprompt scripts/release.sh
@@ -44,15 +44,24 @@ The script runs the tests, builds the app, signs it, notarizes and staples the a
 
 **Check.** The script prints “Gatekeeper accepts it” and finishes with a DMG, ZIP and `SHA256SUMS` in `dist/`.
 
-## 4. Replace the files on the existing GitHub release
+## 4. Publish the signed files on GitHub
+
+From the merged `main`, tag the release and push the tag.
 
 ```sh
-gh release upload v2.0.0 dist/* --clobber
+git tag v2.0.1
+git push origin v2.0.1
+```
+
+Wait for the Release workflow to finish. It publishes an ad hoc build and can overwrite files you upload before it finishes. If all six secrets in step 5 are set up, the workflow signs and notarizes the build. Skip the manual upload and release notes edit in that case.
+
+```sh
+gh release upload v2.0.1 dist/* --clobber
 ```
 
 Edit the release notes. Replace the sentence about the build being unnotarized with “This build is signed with Developer ID and notarized by Apple.”
 
-**Check.** The `v2.0.0` release shows the replacement DMG, ZIP and `SHA256SUMS`, and the notes describe the signed and notarized build.
+**Check.** The `v2.0.1` release shows the signed DMG, ZIP and `SHA256SUMS`, and the notes say the build is signed and notarized.
 
 ## 5. Set up signing for future GitHub releases
 
@@ -79,29 +88,31 @@ If `DEVELOPER_ID_P12` is absent, the workflow publishes an ad hoc build that mac
 
 ## 6. Publish a later version from a tag
 
-Raise `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in [`project.yml`](../project.yml). Add `docs/RELEASE_NOTES_<version>.md` and include the `<!-- SIGNING -->` marker for the workflow's signing sentence. Merge to `main` and tag the merged commit. For example, with your local checkout on the merged `main` for version `2.0.1`:
+Raise `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in [`project.yml`](../project.yml). Add `docs/RELEASE_NOTES_<version>.md` and include the `<!-- SIGNING -->` marker for the workflow's signing sentence. Merge to `main` and tag the merged commit. For example, with your local checkout on the merged `main` for version `2.0.2`:
 
 ```sh
-git tag v2.0.1
-git push origin v2.0.1
+git tag v2.0.2
+git push origin v2.0.2
 ```
 
 The Release workflow tests, builds and publishes the tagged version. When a release already exists for the tag, the workflow replaces its files. Edit the notes separately if they need to change.
 
 **Check.** The Release workflow succeeds for the tag and the GitHub release has the DMG, ZIP and `SHA256SUMS` for that version.
 
-## 7. Choose a Mac App Store name
+## 7. Confirm the Mac App Store name
 
-The store already lists NotchPrompter and NotchPrompter: Teleprompter. Choose a different name of 30 characters or fewer and check trademarks before committing to it.
+The name is CueRafter. Set it through `APP_DISPLAY_NAME` in [`project.yml`](../project.yml). Keep the bundle ID `dev.notchprompt.NotchPrompt` so the app can still access scripts in its existing container.
 
-Set `APP_DISPLAY_NAME` in [`project.yml`](../project.yml). Keep the bundle ID `dev.notchprompt.NotchPrompt` so the app can still access scripts in its existing container. Build the app and commit the change after checking the name.
+A search on December 23, 2026 found the name available on the US, UK and India App Stores. App Store Connect confirms availability only when you create the app record in step 8. Search for trademarks before creating the record.
+
+If App Store Connect refuses the name, change `APP_DISPLAY_NAME` and build again.
 
 ```sh
 xcodegen generate
 xcodebuild -project NotchPrompt.xcodeproj -scheme NotchPrompt -configuration Release -derivedDataPath build/release -jobs 4 build
 ```
 
-**Check.** The built `.app` in `build/release/Build/Products/Release/` uses the new name and retains `dev.notchprompt.NotchPrompt` as its bundle ID.
+**Check.** The built `.app` in `build/release/Build/Products/Release/` uses the chosen name and retains `dev.notchprompt.NotchPrompt` as its bundle ID.
 
 ## 8. Register the bundle ID and create the app record
 

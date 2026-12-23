@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Builds NotchPrompt for download outside the App Store: dist/<Name>-<version>.dmg and .zip, plus SHA-256 sums.
+# Builds the app for download outside the App Store: dist/<Name>-<version>.dmg and .zip, plus SHA-256 sums.
 #
 #   scripts/release.sh                                   ad-hoc signed; other Macs will show a Gatekeeper warning
 #   SIGN_IDENTITY="Developer ID Application: … (TEAMID)" NOTARY_PROFILE=notchprompt scripts/release.sh

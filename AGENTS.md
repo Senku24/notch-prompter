@@ -1,4 +1,4 @@
-# Working on NotchPrompt
+# Working on CueRafter
 
 Read the [approved plan](plan.md), [original briefs](1.md) and [overlay brief](2.md), [design](design.md), [Apple guidelines](apple-guidelines.md) and [toolkit](toolkit.md). Read the nearest `CONTEXT.md` before editing. Work from plan and design approval to implementation, verification and delivery. Get approval for material scope or UI changes before implementation. Keep current decisions in the canonical docs and update affected folder maps.
 
