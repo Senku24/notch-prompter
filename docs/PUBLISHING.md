@@ -136,7 +136,7 @@ Run these checks on the signed direct download and the App Store build. Install 
 - In each calling app you use, share a single window and check the attendee view for the prompter. Record what appears for each calling app.
 - With another app in focus, press the global shortcuts and check that they control the prompter.
 - On macOS 14 or 15, launch the app, open a script and test timed reading.
-- Update from version 1 and open an existing script. Confirm its text is intact.
+- Update from 0.9 and open an existing script. Confirm its text is intact.
 
 **Check.** Record the results for both builds. Resolve failures before announcing, and report any sharing limitations you observed.
 
@@ -152,7 +152,8 @@ Select the tested build on the version page. Answer the export compliance questi
 | --- | --- |
 | Signing identity is missing | Run the identity check in step 1. Confirm that `SIGN_IDENTITY` matches the listed identity and that the certificate has its matching private key in Keychain Access. Import your `.p12` backup if needed. |
 | Notarization returns `Invalid` | Get the submission ID from the output. Run the command below and fix the issues Apple reports before retrying. |
-| “A Developer ID build also needs NOTARY_PROFILE” | For a local release, verify the `notchprompt` profile in step 2 and set `NOTARY_PROFILE` as shown in step 3. In GitHub Actions, check the API key secrets in step 5. |
+| “A Developer ID build also needs NOTARY_PROFILE” | For a local release, verify the `notchprompt` profile in step 2 and set `NOTARY_PROFILE` as shown in step 3. |
+| The Release workflow says `SIGN_IDENTITY`, `NOTARY_KEY_P8`, `NOTARY_KEY_ID` and `NOTARY_ISSUER` are needed too | Add the missing repository secrets from step 5 and rerun the workflow. |
 | App Store upload rejects a duplicate build number | Raise `CURRENT_PROJECT_VERSION` in `project.yml` and rerun the upload in step 10. |
 
 ```sh

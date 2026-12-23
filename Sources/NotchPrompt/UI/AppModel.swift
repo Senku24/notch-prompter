@@ -98,14 +98,20 @@ final class AppModel {
 
     // MARK: Library
 
-    func select(_ id: UUID?) {
-        guard id != library.selected, leaveScript(), attempt({ try library.select(id) }) else { return }
+    /// True when that script is now the open one.
+    @discardableResult
+    func select(_ id: UUID?) -> Bool {
+        if id == library.selected { return true }
+        guard leaveScript(), attempt({ try library.select(id) }) else { return false }
         load()
+        return true
     }
 
-    func addScript(text: String = "", name: String? = nil) {
-        guard leaveScript(), attempt({ try library.add(text: text, name: name) }) else { return }
+    @discardableResult
+    func addScript(text: String = "", name: String? = nil) -> Bool {
+        guard leaveScript(), attempt({ try library.add(text: text, name: name) }) else { return false }
         load()
+        return true
     }
 
     func duplicate(_ id: UUID) {
@@ -140,7 +146,6 @@ final class AppModel {
     /// Text and Markdown files, picked or dropped. The originals are only read.
     func importFiles(_ urls: [URL]) {
         var failed: [String] = []
-        problem = nil
         for url in urls {
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
@@ -150,9 +155,11 @@ final class AppModel {
                 failed.append(url.lastPathComponent)
                 continue
             }
-            addScript(text: content.replacingOccurrences(of: "\r\n", with: "\n"), name: url.deletingPathExtension().lastPathComponent)
+            if !addScript(text: content.replacingOccurrences(of: "\r\n", with: "\n"), name: url.deletingPathExtension().lastPathComponent) { failed.append(url.lastPathComponent) }
         }
-        if !failed.isEmpty, problem == nil { problem = L.importFailed(failed.joined(separator: "”, “")) }
+        if !failed.isEmpty, savedText != nil {       // unsaved typing matters more than a file that didn't come in
+            problem = L.importFailed(failed.joined(separator: "”, “"))
+        }
     }
 
     /// Search looks at titles and contents. Each file is read once per change.

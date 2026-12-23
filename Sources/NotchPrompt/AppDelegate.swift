@@ -159,10 +159,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             self?.showEditor()
         }, practice: { [weak self] in
             guard let self else { return }
-            if let known = model.library.scripts.first(where: { $0.name == L.practiceTitle }) { model.select(known.id) } else {
-                model.addScript(text: L.practiceScript, name: L.practiceTitle)
-            }
+            let known = model.library.scripts.first { $0.name == L.practiceTitle }
+            let isOpen = known != nil ? model.select(known?.id) : model.addScript(text: L.practiceScript, name: L.practiceTitle)
             endWelcome()
+            guard isOpen else { return showEditor() }       // it says there what went wrong
             controller.show(fromStart: true)
         })))
         w.styleMask = [.titled, .closable, .fullSizeContentView]

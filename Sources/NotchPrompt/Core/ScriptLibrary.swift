@@ -111,12 +111,18 @@ struct ScriptLibrary {
     /// A script that can't be read leaves the list too, but its file stays on disk and there is nothing to undo.
     mutating func remove(_ id: UUID) throws -> Removed? {
         guard let i = scripts.firstIndex(where: { $0.id == id }) else { return nil }
-        let removed = (try? text(id)).map { Removed(info: scripts[i], text: $0, index: i) }
+        let removed = (try? text(id)).map { Removed(info: scripts[i], text: $0, index: i) }, before = self
         try commit {
             $0.scripts.remove(at: i)
             if $0.selected == id { $0.selected = $0.scripts.isEmpty ? nil : $0.scripts[min(i, $0.scripts.count - 1)].id }
         }
-        if removed != nil { try? FileManager.default.removeItem(at: url(id)) }
+        if removed != nil {
+            do { try FileManager.default.removeItem(at: url(id)) } catch {
+                self = before               // a file left behind would bring the script back at the next launch
+                try? saveIndex()
+                throw error
+            }
+        }
         return removed
     }
 

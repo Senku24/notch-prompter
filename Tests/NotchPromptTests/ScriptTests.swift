@@ -62,6 +62,11 @@ final class ScriptTests: XCTestCase {
         var library = ScriptLibrary(root: dir)
         let a = try library.add(text: "First"), b = try library.add(text: "Second")
         try library.setPosition(7, for: a)
+        let folder = dir.appendingPathComponent("Scripts").path
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder)
+        XCTAssertThrowsError(try library.remove(b))                                      // the file can't go, so the script stays listed
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder)
+        XCTAssertEqual(ScriptLibrary(root: dir).scripts.map(\.id), [b, a])
         let removed = try XCTUnwrap(try library.remove(b))
         XCTAssertEqual(ScriptLibrary(root: dir).scripts.map(\.id), [a])
         try library.restore(removed)
