@@ -53,13 +53,13 @@ git tag v2.0.1
 git push origin v2.0.1
 ```
 
-Wait for the Release workflow to finish. It publishes an ad hoc build and can overwrite files you upload before it finishes. If all six secrets in step 5 are set up, the workflow signs and notarizes the build. Skip the manual upload and release notes edit in that case.
+The tag starts the Release workflow. If all six secrets in step 5 are set up, it signs, notarizes and publishes the build, and this step is done. Without them it would publish an ad hoc build, so cancel it and publish your own files.
 
 ```sh
-gh release upload v2.0.1 dist/* --clobber
+gh run cancel $(gh run list --workflow release.yml --limit 1 --json databaseId -q '.[0].databaseId')
+sed 's|<!-- SIGNING -->|This build is signed with Developer ID and notarized by Apple.|' docs/RELEASE_NOTES_2.0.1.md > build/notes.md
+gh release create v2.0.1 dist/* --verify-tag --title "CueRafter 2.0.1" --notes-file build/notes.md
 ```
-
-Edit the release notes. Replace the sentence about the build being unnotarized with “This build is signed with Developer ID and notarized by Apple.”
 
 **Check.** The `v2.0.1` release shows the signed DMG, ZIP and `SHA256SUMS`, and the notes say the build is signed and notarized.
 
@@ -103,9 +103,9 @@ The Release workflow tests, builds and publishes the tagged version. When a rele
 
 The name is CueRafter. Set it through `APP_DISPLAY_NAME` in [`project.yml`](../project.yml). Keep the bundle ID `dev.notchprompt.NotchPrompt` so the app can still access scripts in its existing container.
 
-A search on December 23, 2026 found the name available on the US, UK and India App Stores. App Store Connect confirms availability only when you create the app record in step 8. Search for trademarks before creating the record.
+App Store Connect accepted the name on December 26, 2026, when the app record was created. A trademark search is still open.
 
-If App Store Connect refuses the name, change `APP_DISPLAY_NAME` and build again.
+To use another name, change `APP_DISPLAY_NAME`, build again and change the name in App Store Connect.
 
 ```sh
 xcodegen generate
@@ -116,6 +116,8 @@ xcodebuild -project NotchPrompt.xcodeproj -scheme NotchPrompt -configuration Rel
 
 ## 8. Register the bundle ID and create the app record
 
+Both exist since December 26, 2026 (Apple ID 6852238309, SKU `cuerafter-mac`). These are the steps for a new app.
+
 In Certificates, Identifiers & Profiles > Identifiers, register `dev.notchprompt.NotchPrompt` as a macOS App ID.
 
 In App Store Connect, open Apps > + > New App. Choose macOS, enter the new name, choose a primary language, select the registered bundle ID and enter a SKU of your choice.
@@ -124,7 +126,7 @@ In App Store Connect, open Apps > + > New App. Choose macOS, enter the new name,
 
 ## 9. Complete the store listing
 
-Use the subtitle, description, keywords and review notes in [the listing draft](store/listing.md). Set the category to Productivity. Add the support URL and [privacy policy URL](https://github.com/Senku24/notch-prompter/blob/main/PRIVACY.md). Set App Privacy to “Data Not Collected,” complete the age rating and set the price. Upload the [store screenshots](store/screenshots). A short screen recording of voice following can help App Review.
+Use the subtitle, description, keywords and review notes in [the listing draft](store/listing.md). Set the category to Productivity. Add the support URL, privacy policy URL and copyright from the same draft. Set App Privacy to “Data Not Collected,” complete the age rating and set the price. Upload the [store screenshots](store/screenshots). A short screen recording of voice following can help App Review.
 
 **Check.** The app record shows the completed metadata, privacy answers, age rating, price and screenshots.
 

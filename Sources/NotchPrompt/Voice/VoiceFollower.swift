@@ -11,6 +11,8 @@ final class VoiceFollower {
         case needsNewerSystem
         case unsupportedLanguage
         case microphoneDenied
+        /// The script has nothing to say aloud (only punctuation or emoji), so no speech could ever move it.
+        case nothingToRead
         case preparing
         case downloading(Double)
         case ready
@@ -19,7 +21,7 @@ final class VoiceFollower {
 
         var isProblem: Bool {
             switch self {
-            case .needsNewerSystem, .unsupportedLanguage, .microphoneDenied, .failed: true
+            case .needsNewerSystem, .unsupportedLanguage, .microphoneDenied, .nothingToRead, .failed: true
             default: false
             }
         }
@@ -113,9 +115,15 @@ final class VoiceFollower {
         if #available(macOS 26, *) { (session as? Recognizer)?.stop() }
         session = nil
         switch state {
-        case .listening, .preparing, .downloading: state = .idle
+        case .listening, .preparing, .downloading, .nothingToRead: state = .idle
         default: break
         }
+    }
+
+    /// Keeps the microphone off for a script no speech can match.
+    func refuseEmptyScript() {
+        stop()
+        state = .nothingToRead
     }
 
     /// The user moved the script by hand: forget what was heard before that.

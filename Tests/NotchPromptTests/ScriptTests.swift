@@ -20,6 +20,7 @@ final class ScriptTests: XCTestCase {
         let hyphens = ScriptMatcher(lines: [WrappedLine(text: "state-of-the-art tools", words: 2)])
         XCTAssertEqual(hyphens.advance(from: 0, heard: ["state", "of", "the", "art"]), 4)
         XCTAssertEqual(hyphens.progress(of: 4, total: 2), 1)
+        XCTAssertEqual(m.advance(from: m.cursor(at: 23.9), heard: ["reports"]), 24)      // switched to voice in the middle of the last word
     }
 
     // MARK: Layout
@@ -55,6 +56,19 @@ final class ScriptTests: XCTestCase {
         XCTAssertEqual(try library.text(XCTUnwrap(library.selected)), "Hello — wörld\nline 2")
         XCTAssertTrue(FileManager.default.fileExists(atPath: old.path))
         XCTAssertEqual(ScriptLibrary(root: dir).scripts.count, 1)                        // only once
+    }
+
+    func testVersion1ScriptThatFailsToCopyIsTriedAgain() throws {
+        let dir = try temporaryFolder(), old = dir.appendingPathComponent("script.txt")
+        try Data([0xFF, 0xFE, 0xD8]).write(to: old)
+        var library = ScriptLibrary(root: dir)
+        XCTAssertTrue(library.needsMigration)
+        let new = try library.add(text: "New")
+        try "Old".write(to: old, atomically: true, encoding: .utf8)
+        library = ScriptLibrary(root: dir)
+        XCTAssertEqual(library.scripts.map(\.title), ["Old", "New"]); XCTAssertEqual(library.selected, new)
+        XCTAssertFalse(library.needsMigration)
+        XCTAssertEqual(ScriptLibrary(root: dir).scripts.count, 2)
     }
 
     func testLibraryRoundTripAndUndo() throws {

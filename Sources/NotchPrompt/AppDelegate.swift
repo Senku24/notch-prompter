@@ -32,7 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         model.suspendHotKeys = { [weak self] off in off ? self?.hotKeys.register([:], prompterVisible: false) : self?.registerHotKeys() }
         controller.onEdit = { [weak self] in self?.showEditor() }
         controller.onVisibility = { [weak self] in self?.registerHotKeys() }
-        hotKeys.onAction = { [weak self] in self?.controller.perform($0, confirm: true) }
+        hotKeys.onAction = { [weak self] in $0 == .toggle ? self?.startOrMinimize() : self?.controller.perform($0, confirm: true) }
         registerHotKeys()
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(appActivated), name: NSWorkspace.didActivateApplicationNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(windowClosed), name: NSWindow.willCloseNotification, object: nil)
@@ -105,9 +105,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.addItem(i)
         }
         add(visible ? L.minimizePrompter : e.canResume ? L.resumePrompter : L.startPrompter, .toggle, enabled: visible || model.canStart) { [weak self] in
-            self?.controller.toggle()
+            self?.startOrMinimize()
         }
         if visible {
+            // The overlay can't take keyboard focus, so its way out of a voice problem has to be here as well.
+            if e.followsVoice, model.voiceFollower.state.isProblem { add(L.useTimer) { [weak self] in self?.controller.useTimer() } }
             add(e.isPaused ? L.resume : L.pause, .pause, enabled: e.phase == .running) { [weak self] in self?.controller.perform(.pause) }
             for action in [HotKeyAction.slower, .faster] where !e.followsVoice {
                 add(action.title, action) { [weak self] in self?.controller.perform(action, confirm: true) }
@@ -116,7 +118,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 add(action.title, action) { [weak self] in self?.controller.perform(action) }
             }
         }
-        if visible || e.canResume { add(L.startOver) { [weak self] in self?.controller.startOver() } }
+        if visible || e.canResume { add(L.startOver) { [weak self] in self?.leavingEditor { $0.startOver() } } }
         menu.addItem(.separator())
         add(L.openEditor) { [weak self] in self?.showEditor() }
         let settings = ActionItem(title: L.settings) { [weak self] in self?.showSettings() }
@@ -164,6 +166,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             endWelcome()
             guard isOpen else { return showEditor() }       // it says there what went wrong
             controller.show(fromStart: true)
+            handFocusBack()
         })))
         w.styleMask = [.titled, .closable, .fullSizeContentView]
         w.titleVisibility = .hidden
@@ -193,7 +196,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         showEditor()
         DispatchQueue.main.async { NotificationCenter.default.post(name: .importScript, object: nil) }
     }
-    @objc func openHelp() { open(Self.website + "#readme") }
+    @objc func openHelp() { open(Self.website + "/blob/main/docs/HELP.md") }
     @objc func openPrivacy() { open(Self.website + "/blob/main/PRIVACY.md") }
     private func open(_ address: String) { if let url = URL(string: address) { NSWorkspace.shared.open(url) } }
 
@@ -225,11 +228,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     /// Starting from the editor puts it away and returns to the app the user was in, usually the call.
-    private func startOrMinimize() {
+    private func startOrMinimize() { leavingEditor { $0.toggle() } }
+
+    private func leavingEditor(_ act: (PrompterController) -> Void) {
         let starting = !model.prompterVisible
-        controller.toggle()
+        act(controller)
         guard starting, model.prompterVisible, let editor, editor.isKeyWindow else { return }
         editor.orderOut(nil)
+        handFocusBack()
+    }
+
+    private func handFocusBack() {
         leaveDockIfIdle()
         if let app = previousApp { NSApp.yieldActivation(to: app); app.activate() }
     }

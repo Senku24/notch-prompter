@@ -24,4 +24,4 @@ kill $PID; sleep 0.5
 TMP=~/Library/Containers/dev.notchprompt.NotchPrompt/Data/tmp; mkdir -p $TMP
 say -o $TMP/talk.aiff "Thanks for joining. Today I want to show you how the new dashboard works, starting with the part most of you asked about. Sorry, my dog is barking, one second. First, the overview. Every number on this page updates while you watch, so you can keep it open during a launch. Then we'll look at reports, and how to share one with your team in two clicks."
 echo "Voice following, with a side remark in the middle (it should wait there, then reach the end):"
-"$BIN" -demo YES -snapshots voice -voiceFile $TMP/talk.aiff 2>/dev/null | awk '{printf "%s ", $NF} /shortcuts/{print "\n" $0}'
+"$BIN" -demo YES -snapshots voice -voiceFile $TMP/talk.aiff 2>/dev/null | awk '/^[0-9]+ /{printf "%s ", $NF; next} /:/{if (!n++) print ""; print}'

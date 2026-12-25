@@ -4,9 +4,15 @@
 
 Productivity
 
-> **Before submission**
->
-> The name is CueRafter, and App Store Connect confirms availability when you create the app record. Check trademarks before creating the record.
+The CueRafter app record exists in App Store Connect. The owner can decide whether to run a trademark search.
+
+## URLs
+
+| Field | Value |
+| --- | --- |
+| Support URL | https://github.com/Senku24/notch-prompter/blob/main/docs/HELP.md |
+| Privacy policy URL | https://github.com/Senku24/notch-prompter/blob/main/PRIVACY.md |
+| Copyright | 2026 Nixon Paul |
 
 Counts include spaces and line breaks inside each field.
 
@@ -28,7 +34,7 @@ Teleprompter for video calls
 Read just below the camera. Set a target length or let the script follow your voice on macOS 26 or later. Come back to the same line after a break.
 ```
 
-## Description (1789/4000 characters)
+## Description (1793/4000 characters)
 
 ```text
 Keep your notes close to the camera during a presentation, interview or video call. Your script drops down from the MacBook notch and stays above your work without taking keyboard focus. On a display without a notch, it opens at the top center.
@@ -45,7 +51,7 @@ Find your place
 Click to pause or resume. Scroll with two fingers to repeat a passage or skip ahead. Use keyboard shortcuts to move one line at a time. Each script remembers your place, even after you quit.
 
 Follow your voice
-On macOS 26 or later, the prompter can match your speech to the script. It waits when you stop or go off script. Voice following is optional and requires microphone access and a supported language. Speech recognition runs on your Mac. Audio and transcripts are never saved.
+On macOS 26 or later, the prompter advances when it recognizes words from the script. It waits while you are silent. Voice following is optional and requires microphone access and a supported language. Speech recognition runs on your Mac. Audio and transcripts are never saved.
 
 Adjust the view
 Choose a display, change the text size and background opacity, and preview two to five lines at a time. The prompter supports VoiceOver labels, Reduce Motion, Reduce Transparency and Increase Contrast.
@@ -61,22 +67,28 @@ If you share your screen, share a single window and test first. The prompter may
 script,notch,camera,speech,presentation,interview,rehearsal,webinar,voice,recording,notes,speaker
 ```
 
-## What's new (298/4000 characters)
+## What's new (560/4000 characters)
+
+Save this text for a later submission. App Store Connect does not ask for it on the first version.
 
 ```text
-Search your script library, import text and Markdown files, and resume each script where you left off. Set a target length, choose a countdown and use global shortcuts to pause or step through lines. On macOS 26 or later, you can let the script follow your voice using on-device speech recognition.
+The microphone turns off and the script holds its place when the display or Mac goes to sleep. If your script has no words to follow, or voice following runs into a problem, you can choose Use Timer, including from the menu bar.
+
+Starting with the keyboard shortcut hides the editor and returns you to your previous app, just like Start. Reduce Motion turns off line movement. Duration steps work for very short and very long scripts.
+
+The display list refreshes when you connect a display. Icons are fixed on macOS 14 and 15. Help opens a dedicated help page.
 ```
 
-## App Review notes (1067/4000 characters and bytes)
+## App Review notes (1279/4000 characters and bytes)
 
 ```text
-This is a menu bar app. No account or sign-in is required.
+This is a menu bar app. The menu bar icon is always available while the app is running, even with no window open. The app has no in-app purchases and no network access. No account or sign-in is required.
 
 1. On first launch, choose Try the Practice Script. To return to the welcome screen, open the editor and choose Help > Show Welcome.
 2. Wait for the countdown or click the text to skip it. Click again to pause or resume. Scroll over the text with two fingers to move through the script.
 3. Press Control-Command-P to minimize the prompter. Click the icon with left-aligned lines in the menu bar and choose Open Script Editor. Choose Resume or Start Over.
 4. To test optional voice following on macOS 26 or later, minimize the prompter and open Settings > Voice from the menu bar icon. Turn on Follow my voice, allow microphone access and choose an English language option for the practice script. macOS may download a language model. Wait for Ready, then start the practice script from the beginning.
-5. Read the first few lines aloud, then stop speaking. The text waits for a match. Click the text to pause and release the microphone. Timed reading works without microphone permission on macOS 14 or later.
+5. Read the first few lines aloud, then stop speaking. The prompter advances when it recognizes words from the script and waits while you are silent. Click the text to pause and release the microphone. Timed reading works without microphone permission on macOS 14 or later.
 ```
 
 ## Screenshot captions (up to 6 words each)

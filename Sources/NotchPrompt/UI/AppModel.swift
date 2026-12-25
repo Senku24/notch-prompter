@@ -13,6 +13,7 @@ final class AppModel {
     /// The last deleted script, until the offer to undo goes away.
     private(set) var removed: ScriptLibrary.Removed?
     private(set) var problem: String?
+    var hidesMigrationNotice = false
 
     // MARK: Prompter
     private(set) var wrapped = WrappedScript(lines: [], lineHeight: 28)
@@ -94,6 +95,13 @@ final class AppModel {
         setSpeed(Int((engine.totalWeight * 60 / seconds).rounded()))
     }
 
+    /// Fifteen seconds longer or shorter, landing on a quarter minute. One word a minute at least: on an hour-long script that is more than 15 seconds.
+    func stepLength(longer: Bool) {
+        let before = engine.baseWPM
+        setLength(max(1, longer ? ((length + 2) / 15).rounded(.down) * 15 + 15 : ((length - 2) / 15).rounded(.up) * 15 - 15))
+        if engine.baseWPM == before { setSpeed(before + (longer ? -1 : 1)) }
+    }
+
     private func prepareVoice() { voiceFollower.prepare(locale: voiceLocale) }
 
     // MARK: Library
@@ -115,7 +123,8 @@ final class AppModel {
     }
 
     func duplicate(_ id: UUID) {
-        guard saveNow(), let info = library.scripts.first(where: { $0.id == id }), let copy = try? library.text(id) else { return }
+        guard saveNow(), let info = library.scripts.first(where: { $0.id == id }) else { return }
+        guard let copy = try? library.text(id) else { problem = L.unreadable; return }
         addScript(text: copy, name: L.copyName(info.title))
     }
 
@@ -198,7 +207,7 @@ final class AppModel {
         }
     }
 
-    /// True when everything typed is on disk.
+    /// True when everything typed, and the place in the script, is on disk.
     @discardableResult
     func saveNow() -> Bool {
         saveTask?.cancel()
@@ -211,8 +220,8 @@ final class AppModel {
             }) else { return false }
             savedText = text
         }
-        if let id = library.selected { attempt { try library.setPosition(engine.progress, for: id) } }
-        return true
+        guard let id = library.selected else { return true }
+        return attempt { try library.setPosition(engine.progress, for: id) }
     }
 
     @discardableResult
