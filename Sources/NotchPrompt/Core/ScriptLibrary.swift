@@ -18,11 +18,13 @@ struct ScriptInfo: Codable, Identifiable, Equatable, Hashable {
 
 /// Every script as a plain UTF-8 file plus one JSON index, written atomically in Application Support.
 struct ScriptLibrary {
-    private struct Index: Codable { var version = 1; var scripts: [ScriptInfo]; var selected: UUID? }
+    private struct Index: Codable { var version = 1; var scripts: [ScriptInfo]; var selected: UUID?; var needsMigration: Bool? }
 
     let root: URL
     private(set) var scripts: [ScriptInfo] = []
     var selected: UUID?
+    /// The script from version 1 is there but couldn't be copied in yet; every launch tries again.
+    private(set) var needsMigration = false
 
     private var indexURL: URL { root.appendingPathComponent("library.json") }
     private var folder: URL { root.appendingPathComponent("Scripts", isDirectory: true) }
@@ -39,6 +41,7 @@ struct ScriptLibrary {
         if let data = try? Data(contentsOf: indexURL), let index = try? JSONDecoder().decode(Index.self, from: data) {
             scripts = index.scripts
             selected = index.selected
+            if index.needsMigration == true { migrateV1() }
         } else if FileManager.default.fileExists(atPath: indexURL.path) {
             // Unreadable index: keep it for inspection and rebuild from the script files, so no text is ever lost.
             try? FileManager.default.moveItem(at: indexURL, to: root.appendingPathComponent("library-damaged-\(UUID().uuidString).json"))
@@ -51,9 +54,15 @@ struct ScriptLibrary {
 
     /// V1 kept one script in script.txt. Copy it in; the original file stays where it was.
     private mutating func migrateV1() {
-        guard let old = try? String(contentsOf: root.appendingPathComponent("script.txt"), encoding: .utf8),
-              !old.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
-        _ = try? add(text: old)
+        let file = root.appendingPathComponent("script.txt"), open = selected
+        guard FileManager.default.fileExists(atPath: file.path) else { return needsMigration = false }
+        do {
+            let old = try String(contentsOf: file, encoding: .utf8)
+            needsMigration = false
+            guard !old.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+            try add(text: old)
+            if let open { selected = open }         // a late arrival doesn't push the open script aside
+        } catch { needsMigration = true }
     }
 
     /// Script files the index doesn't know about (damaged index, interrupted save) come back into the list.
@@ -150,7 +159,7 @@ struct ScriptLibrary {
 
     private func saveIndex() throws {
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        try JSONEncoder().encode(Index(scripts: scripts, selected: selected)).write(to: indexURL, options: .atomic)
+        try JSONEncoder().encode(Index(scripts: scripts, selected: selected, needsMigration: needsMigration ? true : nil)).write(to: indexURL, options: .atomic)
     }
 
     private static func describe(_ info: inout ScriptInfo, _ text: String) {

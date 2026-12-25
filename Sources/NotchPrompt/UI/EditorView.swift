@@ -53,7 +53,7 @@ private struct ScriptList: View {
                     }
             }
         }
-        .onDeleteCommand { if let id = model.library.selected { model.delete(id) } }
+        .onDeleteCommand { if let id = model.library.selected, scripts.contains(where: { $0.id == id }) { model.delete(id) } }      // never one the search hides
         .overlay { if scripts.isEmpty, !search.isEmpty { Text(L.noResults).foregroundStyle(.secondary) } }
     }
 }
@@ -81,7 +81,7 @@ private struct ScriptDetail: View {
     var body: some View {
         if model.library.scripts.isEmpty {
             ContentUnavailableView {
-                Label(L.noScripts, systemImage: "text.page")
+                Label(L.noScripts, systemImage: "doc.plaintext")
             } description: { Text(L.noScriptsDetail) } actions: {
                 Button(L.newScript) { model.addScript(); isWriting = true }.buttonStyle(.borderedProminent)
                 Button(L.importScript) { isImporting = true }
@@ -162,9 +162,10 @@ private struct ReadingBar: View {
         if model.voice {
             VoiceStatusText(model: model)
         } else if paceByLength {
-            Stepper(value: Binding(get: { (model.length / 15).rounded() * 15 }, set: { model.setLength($0) }), in: 15...7200, step: 15) {
-                Text(Theme.clock(model.length))
-            }
+            // Up to what the slowest and the fastest speed can do for this script.
+            Stepper(label: { Text(Theme.clock(model.length)) },
+                    onIncrement: model.engine.baseWPM > Speed.range.lowerBound ? { model.stepLength(longer: true) } : nil,
+                    onDecrement: model.engine.baseWPM < Speed.range.upperBound ? { model.stepLength(longer: false) } : nil)
             if detailed { Text(L.wpm(model.engine.baseWPM)).foregroundStyle(.secondary) }
         } else {
             Stepper(value: Binding(get: { model.engine.baseWPM }, set: { model.setSpeed($0) }), in: Speed.range, step: Speed.step) {
@@ -188,6 +189,7 @@ struct VoiceStatusText: View {
             Button(L.openSystemSettings) {
                 NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")!)
             }
+        case .nothingToRead: Text(L.voiceNothingToRead).foregroundStyle(.orange)
         case .preparing: Text(L.voicePreparing).foregroundStyle(.secondary)
         case .downloading(let f): Text(L.voiceDownloading(Int(f * 100))).foregroundStyle(.secondary)
         case .failed(let reason): Text(reason).foregroundStyle(.orange).help(reason)
@@ -202,6 +204,9 @@ private struct Notices: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            if model.library.needsMigration, !model.hidesMigrationNotice {
+                row(L.migrationFailed, symbol: "exclamationmark.triangle.fill", tint: .orange) { Button(L.close) { model.hidesMigrationNotice = true } }
+            }
             if let problem = model.problem {
                 row(problem, symbol: "exclamationmark.triangle.fill", tint: .orange) { Button(L.close) { model.dismissProblem() } }
             }

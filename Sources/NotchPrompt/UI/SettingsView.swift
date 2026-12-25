@@ -16,7 +16,7 @@ func makeSettingsWindow(_ model: AppModel) -> NSWindow {
         tabs.addTabViewItem(item)
     }
     add(L.general, "gearshape", GeneralPane(model: model))
-    add(L.prompter, "text.rectangle", PrompterPane(model: model))
+    add(L.prompter, "rectangle.topthird.inset.filled", PrompterPane(model: model))
     add(L.voice, "mic", VoicePane(model: model))
     add(L.shortcuts, "keyboard", ShortcutsPane(model: model))
     let w = NSWindow(contentViewController: tabs)
@@ -32,6 +32,7 @@ private struct GeneralPane: View {
     @State private var launchAtLogin = LaunchAtLogin.isEnabled || LaunchAtLogin.needsApproval
     @State private var needsApproval = LaunchAtLogin.needsApproval
     @State private var problem: String?
+    @State private var screens = NSScreen.screens
 
     var body: some View {
         Form {
@@ -49,12 +50,13 @@ private struct GeneralPane: View {
                 }
                 Picker(L.display, selection: $model.display) {
                     Text(L.displayAutomatic).tag(String?.none)
-                    ForEach(NSScreen.screens, id: \.self) { Text($0.localizedName).tag($0.uuid) }
-                    if let d = model.display, !NSScreen.screens.contains(where: { $0.uuid == d }) { Text(L.displayAway).tag(String?.some(d)) }
+                    ForEach(screens, id: \.self) { Text($0.localizedName).tag($0.uuid) }
+                    if let d = model.display, !screens.contains(where: { $0.uuid == d }) { Text(L.displayAway).tag(String?.some(d)) }
                 }
             } footer: { Text(L.displayNote).footnote() }
             Section(L.sharing) { Text(L.sharingNote).foregroundStyle(.secondary) }
         }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didChangeScreenParametersNotification)) { _ in screens = NSScreen.screens }
     }
 
     private func setLaunch(_ on: Bool) {
@@ -97,6 +99,7 @@ private struct PrompterPane: View {
 /// The overlay at a reduced size on a bright backdrop, using the current settings.
 private struct PrompterPreview: View {
     let model: AppModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let lh = ceil(model.fontSize * 1.2), height = CGFloat(model.lines) * lh + 58
@@ -120,8 +123,8 @@ private struct PrompterPreview: View {
         }
         .frame(height: 190)
         .clipped()
-        .animation(.smooth(duration: 0.25), value: model.width)
-        .animation(.smooth(duration: 0.25), value: model.lines)
+        .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: model.width)
+        .animation(reduceMotion ? nil : .smooth(duration: 0.25), value: model.lines)
         .accessibilityHidden(true)
     }
 }
@@ -218,12 +221,14 @@ private struct ShortcutRecorder: View {
     let start: () -> Void
     let finish: (HotKey?) -> Void
     @State private var monitor: Any?
+    @State private var isHovering = false
 
     var body: some View {
         Button { isRecording ? finish(nil) : start() } label: {
             Text(isRecording ? L.shortcutRecord : key.label).monospacedDigit().frame(minWidth: 110)
                 .foregroundStyle(isRecording ? .secondary : .primary)
         }
+        .onHover { isHovering = $0 }
         .accessibilityValue(key.label)
         .onChange(of: isRecording) { _, on in on ? listen() : stop() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in if isRecording { finish(nil) } }
@@ -232,7 +237,7 @@ private struct ShortcutRecorder: View {
 
     private func listen() {
         monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown]) { event in
-            if event.type == .leftMouseDown { finish(nil); return nil }
+            if event.type == .leftMouseDown { finish(nil); return isHovering ? nil : event }      // a click elsewhere still does its job
             finish(event.keyCode == 53 && event.modifierFlags.intersection([.control, .option, .command]).isEmpty ? nil : HotKey(event: event))
             return nil
         }

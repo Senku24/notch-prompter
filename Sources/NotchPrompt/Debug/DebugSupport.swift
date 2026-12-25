@@ -53,6 +53,14 @@ enum DebugSupport {
                 if i == 12 || i == 20 { panel("voice-\(i)") }
                 if m.engine.phase == .finished || m.engine.phase == .idle { break }
             }
+            c.hide(); await wait(0.6)
+            c.show(); await wait(1.5)
+            NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.screensDidSleepNotification, object: nil); await wait(0.3)
+            print("display asleep:", m.engine.isPaused && m.voiceFollower.state == .idle ? "paused, not listening ✓" : "\(m.engine.phase) \(m.voiceFollower.state) ✗")
+            c.hide(); await wait(0.6)
+            m.addScript(text: "--- 🙂 ---"); c.show(); await wait(1.5); panel("voice-nothing")
+            print("script without words:", m.voiceFollower.state == .nothingToRead ? "not listening ✓" : "\(m.voiceFollower.state) ✗")
+            c.useTimer(); await wait(0.3); panel("voice-timer")
             m.checkHotKeys(); print("shortcuts refused:", m.unavailableHotKeys.map(\.rawValue))
         } else if part == "overlay" {
         c.show()

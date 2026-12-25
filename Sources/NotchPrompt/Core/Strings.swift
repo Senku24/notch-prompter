@@ -64,6 +64,7 @@ enum L {
     static let quitUnsavedDetail = "Quitting now will discard changes made since the last successful save. Keep the app open to try saving again or copy the script text."
     static let keepAppOpen = "Keep App Open"
     static let quitWithoutSaving = "Quit Without Saving"
+    static let migrationFailed = "Couldn’t copy your script from the earlier version. Your original is safe. Quit and reopen \(appName) to try again."
     static func importFailed(_ name: String) -> String { "Couldn’t import “\(name)”. Try another plain text or Markdown file." }
     static func copyName(_ title: String) -> String { "\(title) copy" }
 
@@ -123,6 +124,8 @@ enum L {
     static let voiceDenied = "Microphone access denied. Allow it in System Settings."
     static let voiceDeniedShort = "Microphone blocked"
     static let voiceFailedShort = "Voice unavailable"
+    static let voiceNothingToRead = "This script has no words to read. Add text to follow your voice."
+    static let voiceNothingShort = "No words in script"
     static let voiceNoFormat = "Can’t use this microphone. Try another or use the timer."
     static let voiceNoInput = "No microphone found. Connect one or use the timer."
     static func voiceDownloading(_ percent: Int) -> String { "Language download \(percent)%" }

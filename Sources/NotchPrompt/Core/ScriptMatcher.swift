@@ -43,11 +43,11 @@ struct ScriptMatcher {
         text.split(whereSeparator: { $0.isWhitespace || "-‐‑–—/…".contains($0) }).map { normalize(String($0)) }.filter { !$0.isEmpty }
     }
 
-    /// Index of the next word to read at `progress`.
+    /// Index of the next word to read at `progress`. Partway through the last word that is still the last word, so saying it can finish the script.
     func cursor(at progress: Double) -> Int {
         var lo = 0, hi = words.count
         while lo < hi { let m = (lo + hi) / 2; if words[m].start + words[m].length / 2 < progress { lo = m + 1 } else { hi = m } }
-        return lo
+        return min(lo, max(words.count - 1, 0))
     }
 
     /// New index of the next word to read, or nil when the heard words don't place the reader with confidence.

@@ -41,6 +41,11 @@ final class PrompterController {
             workspace.addObserver(forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { self?.state.reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion } }
         ]
+        // Nobody can read a dark screen: hold the place and let go of the microphone until the reader resumes.
+        for name in [NSWorkspace.screensDidSleepNotification, NSWorkspace.willSleepNotification, NSWorkspace.sessionDidResignActiveNotification] {
+            observers.append(workspace.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.pauseForSleep() } })
+        }
         model.voiceFollower.onHeard = { [weak self] in self?.heard($0) }
         watchModel()
     }
@@ -146,6 +151,7 @@ final class PrompterController {
         endScrub()
         engine.suspend()
         syncVoice()
+        if model.voiceFollower.state == .nothingToRead { model.voiceFollower.stop() }       // the next script may be fine
         link?.isPaused = true
         model.prompterVisible = false
         model.saveNow()
@@ -173,7 +179,7 @@ final class PrompterController {
             forward: { [weak self] in self?.perform(.forward) },
             startOver: { [weak self] in self?.startOver() },
             keepOpen: { [weak self] in self?.keepOpen() },
-            useTimer: { [weak self] in self?.engine.followsVoice = false; self?.wake() })
+            useTimer: { [weak self] in self?.useTimer() })
         let host = PrompterHostingView(rootView: PrompterView(model: model, state: state, actions: actions))
         host.sizingOptions = []
         host.onPointer = { [weak self] in self?.pointerMoved($0) }
@@ -198,6 +204,7 @@ final class PrompterController {
         guard model.prompterVisible else { return }
         switch action {
         case .toggle: break
+        case .slower where engine.followsVoice, .faster where engine.followsVoice: return      // the voice sets the pace
         case .pause: if engine.phase == .finished { keepOpen() } else { engine.togglePause() }
         case .slower: model.adjustSpeed(by: -Speed.step)
         case .faster: model.adjustSpeed(by: Speed.step)
@@ -210,6 +217,16 @@ final class PrompterController {
 
     private func tapText() {
         if engine.phase == .countdown { engine.skipCountdown(); endEdge(); wake() } else if engine.phase == .running { perform(.pause) }
+    }
+
+    /// Read on at the set speed, for this session.
+    func useTimer() { engine.followsVoice = false; wake() }
+
+    private func pauseForSleep() {
+        guard model.prompterVisible else { return }
+        engine.setPaused(true)
+        endEdge()
+        wake()
     }
 
     func startOver() {
@@ -304,6 +321,11 @@ final class PrompterController {
     /// The microphone is on only while the script can move.
     private func syncVoice() {
         let wanted = engine.followsVoice && (engine.phase == .countdown || engine.phase == .running && !engine.isPaused)
+        if wanted, matcher.words.isEmpty {
+            isListening = false
+            if model.voiceFollower.state != .nothingToRead { model.voiceFollower.refuseEmptyScript() }
+            return
+        }
         guard wanted != isListening || wanted && listeningLocale != model.voiceLocale else { return }
         isListening = wanted
         listeningLocale = model.voiceLocale
@@ -356,7 +378,7 @@ final class PrompterController {
         let gap = goal - state.position
         if state.reduceMotion {
             let line = goal.rounded(.down)
-            if line != state.position { withAnimation(.easeOut(duration: 0.15)) { state.position = line } }
+            if line != state.position { state.position = line }
         } else if abs(gap) < 0.002 {
             if gap != 0 { state.position = goal }
         } else {

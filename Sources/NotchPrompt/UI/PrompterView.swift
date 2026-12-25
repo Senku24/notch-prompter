@@ -287,10 +287,16 @@ private struct PrompterFooter: View {
             if e.isScrubbing { return .scrubbing }
             if let f = state.flash { return .flash(f) }
             if e.isPaused { return .paused }
-            if e.followsVoice, model.voiceFollower.state.isProblem {
-                return .voiceProblem(model.voiceFollower.state == .microphoneDenied ? L.voiceDeniedShort : L.voiceFailedShort)
-            }
+            if e.followsVoice, model.voiceFollower.state.isProblem { return .voiceProblem(voiceProblem) }
             return state.isHovering ? .controls : .reading
+        }
+    }
+
+    private var voiceProblem: String {
+        switch model.voiceFollower.state {
+        case .microphoneDenied: L.voiceDeniedShort
+        case .nothingToRead: L.voiceNothingShort
+        default: L.voiceFailedShort
         }
     }
 
@@ -374,6 +380,7 @@ private struct PrompterFooter: View {
         switch model.voiceFollower.state {
         case .listening: Label(L.listening, systemImage: "mic.fill").foregroundStyle(Theme.glow)
         case .downloading(let f): Label(L.voiceDownloading(Int(f * 100)), systemImage: "arrow.down.circle")
+        case let s where s.isProblem: Label(voiceProblem, systemImage: "mic.slash.fill").foregroundStyle(.orange)
         default: Label(L.voicePreparing, systemImage: "mic")
         }
     }
