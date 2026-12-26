@@ -147,8 +147,10 @@ private final class Recognizer {
     /// The last finished words of each transcriber.
     private var quicklyConfirmed: [String] = [], carefullyConfirmed: [String] = []
     private var ignoreBefore = 0.0
-    /// The point in the audio up to which dictation has moved the script.
-    private var movedUntil = 0.0
+    /// The point in the audio up to which dictation has moved the script, and the number of words it had heard by then.
+    private var movedUntil = 0.0, movedCount = 0
+    /// Words dictation has heard in finished utterances, and in all.
+    private var finishedCount = 0, heardCount = 0
     /// What the careful transcriber had heard while dictation was up to date: the same speech, maybe in other words ("we're" for "we are").
     private var accountedFor: [String] = []
     /// Words in dictation's utterance so far, how many of them came before the last `forget()`, and whether nothing said after it was heard yet.
@@ -241,12 +243,15 @@ private final class Recognizer {
         let words = utterance.dropFirst(forgotten)
         let all = Array((quicklyConfirmed + words).suffix(ScriptMatcher.tail))
         uttered = final ? 0 : utterance.count
+        heardCount = finishedCount + utterance.count
+        if final { finishedCount = heardCount }
         if final { quicklyConfirmed = all; forgotten = max(0, forgotten - utterance.count) }
-        if !words.isEmpty, onHeard(all) { movedUntil = end }
+        if !words.isEmpty, onHeard(all) { movedUntil = end; movedCount = heardCount }
     }
 
     /// These words come in bursts that spell out the last second again, so only the end of a burst counts, and dictation gets a head start.
     /// Words said before the one that last moved the script are dropped: the reader may have skipped since.
+    /// So is the same speech in other words, unless dictation heard something it could not place.
     private func hearCarefully(_ text: AttributedString, until end: Double, final: Bool, _ onHeard: @escaping @MainActor ([String]) -> Bool) {
         var words: [String] = []
         for run in text.runs where run.audioTimeRange?.start.seconds ?? .infinity >= ignoreBefore {
@@ -259,8 +264,12 @@ private final class Recognizer {
         if quick == nil { _ = onHeard(all); return }
         burst = Task {
             try? await Task.sleep(for: .milliseconds(200))
-            if Task.isCancelled { return }
-            if end <= movedUntil + 0.3 { accountedFor = all } else if all != accountedFor { _ = onHeard(all) }
+            if Task.isCancelled || end <= movedUntil { return }
+            if heardCount <= movedCount {
+                if end <= movedUntil + 0.6 { accountedFor = all }
+                if all == accountedFor { return }
+            }
+            _ = onHeard(all)
         }
     }
 
