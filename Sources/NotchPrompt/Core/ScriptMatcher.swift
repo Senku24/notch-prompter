@@ -15,9 +15,11 @@ struct ScriptMatcher {
     static let tail = 8
     static let lookAhead = 40
     /// Words already read are kept in view of the matcher as context only; voice never moves the script backwards.
-    static let lookBehind = 8
+    static let lookBehind = 2 * tail
 
     let words: [ScriptWord]
+    /// Where the reader was when listening began, or after the last move by hand. Nothing before it can have been heard.
+    var heardFrom = 0
 
     init(lines: [WrappedLine]) {
         var out: [ScriptWord] = []
@@ -55,7 +57,7 @@ struct ScriptMatcher {
     func advance(from cursor: Int, heard: [String]) -> Int? {
         let spoken = Array(heard.suffix(Self.tail))
         guard !spoken.isEmpty, !words.isEmpty else { return nil }
-        let lo = max(0, cursor - Self.lookBehind), hi = min(words.count, cursor + Self.lookAhead)
+        let lo = max(min(heardFrom, cursor), cursor - Self.lookBehind), hi = min(words.count, cursor + Self.lookAhead)
         guard lo < hi else { return nil }
 
         // Local alignment that must finish on the last or second-to-last heard word (the newest one may be half-recognised).
@@ -93,7 +95,7 @@ struct ScriptMatcher {
             }
             prev = row
         }
-        // Late words about a place already read (one transcriber runs behind the other) must not pull the script on.
+        // One transcriber runs behind the other. Words that fit the place just read as well as one further on are late, not a skip.
         guard let b = best, b.cell.score > alreadyRead else { return nil }
         let step = b.index - cursor
         switch step {

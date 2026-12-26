@@ -23,6 +23,12 @@ final class ScriptTests: XCTestCase {
         let again = ScriptMatcher(lines: [WrappedLine(text: "Try again. Then try again.", words: 5)])
         XCTAssertNil(again.advance(from: 3, heard: ["try", "again"]), "late words that also fit further on")
         XCTAssertEqual(again.advance(from: 3, heard: ["try", "again", "then", "try", "again"]), 5)
+        var resumed = again
+        resumed.heardFrom = 3
+        XCTAssertEqual(resumed.advance(from: 3, heard: ["try", "again"]), 5, "a new session after a pause")
+        let safety = "please stay behind the yellow line until boarding"
+        let line = ScriptMatcher(lines: [WrappedLine(text: safety + " again " + safety, words: 17)])
+        XCTAssertNil(line.advance(from: 9, heard: ScriptMatcher.tokens(safety)), "a late sentence that comes again")
         XCTAssertNil(ScriptMatcher(lines: [WrappedLine(text: "Better teamwork", words: 2)]).advance(from: 0, heard: ["team"]))
         let hyphens = ScriptMatcher(lines: [WrappedLine(text: "state-of-the-art tools", words: 2)])
         XCTAssertEqual(hyphens.advance(from: 0, heard: ["state", "of", "the", "art"]), 4)

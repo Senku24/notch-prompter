@@ -134,8 +134,6 @@ final class VoiceFollower {
 @available(macOS 26, *)
 @MainActor
 private final class Recognizer {
-    private typealias Heard = [(word: String, time: Double)]
-
     /// Two of the system's transcribers listen at once. Dictation reports each word 0.1 to 0.2 s after it is said, so it sets the pace.
     /// The other hands over its words about once a second but mishears less, so it catches what dictation missed.
     private var quick: DictationTranscriber?
@@ -145,9 +143,11 @@ private final class Recognizer {
     private var tasks: [Task<Void, Never>] = []
     private var microphone: Microphone?
     private var observer: NSObjectProtocol?
-    /// Finished words of each transcriber.
-    private var confirmed = Heard(), carefullyConfirmed = Heard()
+    /// The last finished words of each transcriber.
+    private var quicklyConfirmed: [String] = [], carefullyConfirmed: [String] = []
     private var ignoreBefore = 0.0
+    /// Words in dictation's utterance so far, and how many of them came before the last `forget()`.
+    private var uttered = 0, forgotten = 0
     private var isStopped = false
 
     /// The script is paced and matched word by word, which needs spaces between words.
@@ -212,34 +212,42 @@ private final class Recognizer {
     private func listen(onHeard: @escaping @MainActor ([String]) -> Void, onFailure: @escaping @MainActor (String) -> Void) {
         if let quick {
             tasks.append(Task { [weak self] in
-                do { for try await r in quick.results { self?.handle(r.text, final: r.range.end <= r.resultsFinalizationTime, \.confirmed, onHeard) } }
+                do { for try await r in quick.results { self?.hearQuickly(r.text, final: r.range.end <= r.resultsFinalizationTime, onHeard) } }
                 catch is CancellationError {} catch { onFailure(error.localizedDescription) }
             })
         }
         if let careful {
             tasks.append(Task { [weak self] in
-                do { for try await r in careful.results { self?.handle(r.text, final: r.range.end <= r.resultsFinalizationTime, \.carefullyConfirmed, onHeard) } }
+                do { for try await r in careful.results { self?.hearCarefully(r.text, final: r.range.end <= r.resultsFinalizationTime, onHeard) } }
                 catch is CancellationError {} catch { onFailure(error.localizedDescription) }
             })
         }
     }
 
-    private func handle(_ text: AttributedString, final: Bool, _ confirmed: ReferenceWritableKeyPath<Recognizer, Heard>, _ onHeard: @MainActor ([String]) -> Void) {
-        var words = Heard()
-        for run in text.runs {
-            let time = run.audioTimeRange?.start.seconds ?? .infinity
-            guard time >= ignoreBefore else { continue }
-            words += ScriptMatcher.tokens(String(text[run.range].characters)).map { ($0, time) }
+    /// Dictation's utterance can run for a minute with only its start time, so words from before a move by hand are left out by count.
+    private func hearQuickly(_ text: AttributedString, final: Bool, _ onHeard: @MainActor ([String]) -> Void) {
+        let utterance = ScriptMatcher.tokens(String(text.characters)), words = utterance.dropFirst(forgotten)
+        let all = Array((quicklyConfirmed + words).suffix(ScriptMatcher.tail))
+        uttered = final ? 0 : utterance.count
+        if final { quicklyConfirmed = all; forgotten = max(0, forgotten - utterance.count) }
+        if !words.isEmpty { onHeard(all) }
+    }
+
+    private func hearCarefully(_ text: AttributedString, final: Bool, _ onHeard: @MainActor ([String]) -> Void) {
+        var words: [String] = []
+        for run in text.runs where run.audioTimeRange?.start.seconds ?? .infinity >= ignoreBefore {
+            words += ScriptMatcher.tokens(String(text[run.range].characters))
         }
-        let all = self[keyPath: confirmed] + words
-        if final { self[keyPath: confirmed] = Array(all.suffix(ScriptMatcher.tail)) }
-        if !words.isEmpty { onHeard(all.suffix(ScriptMatcher.tail).map(\.word)) }
+        let all = Array((carefullyConfirmed + words).suffix(ScriptMatcher.tail))
+        if final { carefullyConfirmed = all }
+        if !words.isEmpty { onHeard(all) }
     }
 
     func forget() {
-        confirmed = []
+        quicklyConfirmed = []
         carefullyConfirmed = []
         ignoreBefore = microphone?.secondsHeard ?? 0
+        forgotten = uttered
     }
 
     func stop() {
