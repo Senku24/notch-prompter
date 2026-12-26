@@ -67,16 +67,20 @@ If you share your screen, share a single window and test first. The prompter may
 script,notch,camera,speech,presentation,interview,rehearsal,webinar,voice,recording,notes,speaker
 ```
 
-## What's new (560/4000 characters)
+## What's new (1326/4000 characters)
 
 Save this text for a later submission. App Store Connect does not ask for it on the first version.
 
 ```text
-The microphone turns off and the script holds its place when the display or Mac goes to sleep. If your script has no words to follow, or voice following runs into a problem, you can choose Use Timer, including from the menu bar.
+The highlight follows your voice more closely. Words recognized late no longer move the script ahead. Fixed a crash that could occur when changing audio input during voice following. The first time you use voice following after updating, macOS may download another Apple language model for your chosen language. If your Mac is offline, voice following can use a model already installed for that language.
+
+The microphone turns off and the script holds its place when the display or Mac goes to sleep. If your script has no words to follow, or voice following runs into a problem, you can choose Use Timer, including from the menu bar. Voice following can finish the script when you turn it on during the last word.
 
 Starting with the keyboard shortcut hides the editor and returns you to your previous app, just like Start. Reduce Motion turns off line movement. Duration steps work for very short and very long scripts.
 
 The display list refreshes when you connect a display. Icons are fixed on macOS 14 and 15. Help opens a dedicated help page.
+
+Delete in the library sidebar applies only to visible search results. If a script from version 0.9 could not be copied, CueRafter tells you and retries when you open the app. The original stays in place. CueRafter warns you when you quit if it could not save your reading place.
 ```
 
 ## App Review notes (1279/4000 characters and bytes)

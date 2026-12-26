@@ -62,7 +62,7 @@ struct ScriptMatcher {
         struct Cell { var score = 0.0, hits = 0, strong = 0 }
         var prev = [Cell](repeating: Cell(), count: hi - lo + 1)
         var best: (index: Int, cell: Cell, rank: Double)?
-        var runnerUp = 0.0
+        var runnerUp = 0.0, alreadyRead = 0.0
         for (i, w) in spoken.enumerated() {
             var row = [Cell](repeating: Cell(), count: hi - lo + 1)
             for j in 1...(hi - lo) {
@@ -79,6 +79,7 @@ struct ScriptMatcher {
                 if row[j - 1].score - 0.5 > c.score { c = row[j - 1]; c.score -= 0.5 }  // script word skipped
                 if c.score <= 0 { c = Cell() }
                 row[j] = c
+                if sim > 0, i >= spoken.count - 2, lo + j <= cursor { alreadyRead = max(alreadyRead, c.score) }
                 if sim > 0, i >= spoken.count - 2, lo + j >= cursor {
                     let next = lo + j
                     let rank = c.score - Double(next - cursor) * 0.04
@@ -92,7 +93,8 @@ struct ScriptMatcher {
             }
             prev = row
         }
-        guard let b = best else { return nil }
+        // Late words about a place already read (one transcriber runs behind the other) must not pull the script on.
+        guard let b = best, b.cell.score > alreadyRead else { return nil }
         let step = b.index - cursor
         switch step {
         case ...0: return nil
@@ -113,11 +115,12 @@ struct ScriptMatcher {
         Array(Set(words.map(\.key).filter { $0.count >= 7 })).sorted().prefix(100).map { $0 }
     }
 
-    /// 1 for the same word, less for a near miss, 0 for a different one.
+    /// 1 when the heard word `a` is the script's word `b`, less for a near miss, 0 for a different one.
     static func similarity(_ a: String, _ b: String) -> Double {
         if a == b { return 1 }
         let n = max(a.count, b.count), m = min(a.count, b.count)
-        guard m >= 4, n - m <= 3 else { return 0 }
+        guard m >= 4 else { return 0 }
+        guard n - m <= 3 else { return b.hasPrefix(a) ? 0.5 : 0 }   // the start of a word still being said, "dash" for "dashboard": too little on its own
         let allowed = n >= 8 ? 2 : 1
         if a.hasPrefix(b) || b.hasPrefix(a) { return 0.8 }          // plurals, "-ing", half-heard words
         return editDistance(Array(a), Array(b), limit: allowed) <= allowed ? 0.8 : 0

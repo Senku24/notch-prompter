@@ -40,7 +40,7 @@ The shortcuts work while another app has focus. Only **Show or minimize the prom
 
 ## Follow your voice
 
-Voice following requires macOS 26 or later, a supported language and microphone access. Choose **Voice** in the editor or turn on **Follow my voice** in **Settings… > Voice**. Allow microphone access when macOS asks. Choose the language you will read in under **Language**. If macOS needs a language model, wait until the status says **Ready**.
+Voice following requires macOS 26 or later, a supported language and microphone access. Choose **Voice** in the editor or turn on **Follow my voice** in **Settings… > Voice**. Allow microphone access when macOS asks. Choose the language you will read in under **Language**. If macOS needs a language model, wait until the status says **Ready**. The first time you use voice following after updating, macOS may download another Apple language model for your chosen language. If your Mac is offline, voice following can use a model already installed for that language.
 
 The prompter advances when it recognizes words from the script and waits while you are silent. The microphone turns off when you pause, minimize the prompter or finish the script. It also turns off when the display or your Mac goes to sleep.
 

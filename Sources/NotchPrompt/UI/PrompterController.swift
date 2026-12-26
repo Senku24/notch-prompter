@@ -382,7 +382,7 @@ final class PrompterController {
         } else if abs(gap) < 0.002 {
             if gap != 0 { state.position = goal }
         } else {
-            state.position = scrubPosition != nil ? goal : state.position + gap * (1 - exp(-dt / (engine.followsVoice ? 0.12 : 0.06)))
+            state.position = scrubPosition != nil ? goal : state.position + gap * (1 - exp(-dt / (engine.followsVoice ? 0.09 : 0.06)))
         }
         if !engine.needsTicks, state.reduceMotion || state.position == goal { link.isPaused = true }
     }

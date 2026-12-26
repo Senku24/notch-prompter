@@ -283,7 +283,7 @@ final class PrompterEngine {
 
     /// Critically damped approach to the matched place: no overshoot, no motion without a match.
     private func glide(_ dt: Double) {
-        let omega = 4.5     // recognised words arrive about once a second; this joins them into one movement
+        let omega = 16.0        // words arrive one by one; quick enough not to add a delay of its own
         let x = progress - target, decay = exp(-omega * dt)
         let k = rate + omega * x
         progress = max(0, target + (x + k * dt) * decay)

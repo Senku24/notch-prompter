@@ -88,11 +88,11 @@ If `DEVELOPER_ID_P12` is absent, the workflow publishes an ad hoc build that mac
 
 ## 6. Publish a later version from a tag
 
-Raise `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in [`project.yml`](../project.yml). Add `docs/RELEASE_NOTES_<version>.md` and include the `<!-- SIGNING -->` marker for the workflow's signing sentence. Merge to `main` and tag the merged commit. For example, with your local checkout on the merged `main` for version `2.0.2`:
+Raise `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in [`project.yml`](../project.yml). Add `docs/RELEASE_NOTES_<version>.md` and include the `<!-- SIGNING -->` marker for the workflow's signing sentence. Merge to `main` and tag the merged commit. For example, with your local checkout on the merged `main` for version `2.0.3`:
 
 ```sh
-git tag v2.0.2
-git push origin v2.0.2
+git tag v2.0.3
+git push origin v2.0.3
 ```
 
 The Release workflow tests, builds and publishes the tagged version. When a release already exists for the tag, the workflow replaces its files. Edit the notes separately if they need to change.
