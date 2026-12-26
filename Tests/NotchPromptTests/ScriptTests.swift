@@ -15,8 +15,24 @@ final class ScriptTests: XCTestCase {
             ("noise and side remarks", 5, "sorry my dog is barking", nil),
             ("silence", 5, "", nil),
             ("repeats an earlier line", 11, "thanks for joining today", nil),
+            ("half a word", 12, "you how the new dash", 13),
             ("skips ahead", 0, "then we will talk about reports", 24)]
         for c in cases { XCTAssertEqual(m.advance(from: c.from, heard: ScriptMatcher.tokens(c.heard)), c.to, c.name) }
+        let repeats = ScriptMatcher(lines: [WrappedLine(text: "how you see it and how it works", words: 8)])
+        XCTAssertNil(repeats.advance(from: 5, heard: ["how", "you", "see", "it"]), "late words from just behind")
+        let again = ScriptMatcher(lines: [WrappedLine(text: "Try again. Then try again.", words: 5)])
+        XCTAssertNil(again.advance(from: 2, heard: ["try", "again"]), "words just read that also come further on")
+        XCTAssertEqual(again.advance(from: 3, heard: ["try", "again"]), 5, "a new session after a pause, two words at once")
+        XCTAssertEqual(again.advance(from: 3, heard: ["try", "again", "then", "try", "again"]), 5)
+        XCTAssertEqual(again.advance(from: 3, heard: ["try"]), 4, "a new session after a pause")
+        XCTAssertEqual(again.advance(from: 4, heard: ["try", "again"]), 5)
+        let almost = ScriptMatcher(lines: [WrappedLine(text: "We are ready. Now we are all ready.", words: 8)])
+        XCTAssertEqual(almost.advance(from: 6, heard: ["we", "are", "ready"]), 8, "a word left out the second time")
+        let safety = "please stay behind the yellow line until boarding"
+        let line = ScriptMatcher(lines: [WrappedLine(text: safety + " again " + safety, words: 17)])
+        XCTAssertNil(line.advance(from: 8, heard: ScriptMatcher.tokens(safety)), "a sentence just read that comes again")
+        XCTAssertEqual(line.advance(from: 16, heard: ScriptMatcher.tokens(safety)), 17, "its second reading ends the script")
+        XCTAssertNil(ScriptMatcher(lines: [WrappedLine(text: "Better teamwork", words: 2)]).advance(from: 0, heard: ["team"]))
         let hyphens = ScriptMatcher(lines: [WrappedLine(text: "state-of-the-art tools", words: 2)])
         XCTAssertEqual(hyphens.advance(from: 0, heard: ["state", "of", "the", "art"]), 4)
         XCTAssertEqual(hyphens.progress(of: 4, total: 2), 1)

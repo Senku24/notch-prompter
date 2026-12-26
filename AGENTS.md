@@ -36,7 +36,7 @@ Pass these launch arguments to a Debug app, for example with `open -g path/to/No
 | --- | --- |
 | `-demo YES` | Use a temporary library and isolated defaults. Pair it with other Debug modes. |
 | `-autoStart YES` | Show the overlay at launch. |
-| `-snapshots overlay\|windows\|voice` | Choose one mode. Capture overlay or windows, or log voice progress and take samples. Output goes to a temporary folder. The app quits when done. |
+| `-snapshots overlay\|windows\|voice\|store` | Choose one mode. Capture overlay or windows, log voice progress and take samples, or capture the App Store pictures. Output goes to a temporary folder. The app quits when done. |
 | `-fakeNotch YES` | Simulate notch geometry on the selected screen. |
 | `-voiceFile path` | Feed a recording in place of microphone input. Use a sandbox-readable path. This bypasses live input and its permission check. |
 

@@ -15,7 +15,7 @@ struct ScriptMatcher {
     static let tail = 8
     static let lookAhead = 40
     /// Words already read are kept in view of the matcher as context only; voice never moves the script backwards.
-    static let lookBehind = 8
+    static let lookBehind = 2 * tail
 
     let words: [ScriptWord]
 
@@ -62,7 +62,7 @@ struct ScriptMatcher {
         struct Cell { var score = 0.0, hits = 0, strong = 0 }
         var prev = [Cell](repeating: Cell(), count: hi - lo + 1)
         var best: (index: Int, cell: Cell, rank: Double)?
-        var runnerUp = 0.0
+        var runnerUp = 0.0, alreadyRead = 0.0, justRead = 0.0
         for (i, w) in spoken.enumerated() {
             var row = [Cell](repeating: Cell(), count: hi - lo + 1)
             for j in 1...(hi - lo) {
@@ -79,6 +79,7 @@ struct ScriptMatcher {
                 if row[j - 1].score - 0.5 > c.score { c = row[j - 1]; c.score -= 0.5 }  // script word skipped
                 if c.score <= 0 { c = Cell() }
                 row[j] = c
+                if sim > 0, i >= spoken.count - 2, lo + j <= cursor { alreadyRead = max(alreadyRead, c.score); if lo + j == cursor { justRead = c.score } }
                 if sim > 0, i >= spoken.count - 2, lo + j >= cursor {
                     let next = lo + j
                     let rank = c.score - Double(next - cursor) * 0.04
@@ -94,6 +95,9 @@ struct ScriptMatcher {
         }
         guard let b = best else { return nil }
         let step = b.index - cursor
+        // Words that fit what was read before better than anything further on, or that end on the word just read, are no news.
+        // Fitting both places about equally well, a word left out at most, they are the second reading of a sentence that comes twice.
+        guard b.cell.score > alreadyRead - 0.6, b.cell.score > justRead + 1e-9 || step == 1 else { return nil }
         switch step {
         case ...0: return nil
         case 1...4: return b.cell.score >= 0.6 && (b.cell.hits >= 2 || step <= 2) ? b.index : nil
@@ -113,11 +117,12 @@ struct ScriptMatcher {
         Array(Set(words.map(\.key).filter { $0.count >= 7 })).sorted().prefix(100).map { $0 }
     }
 
-    /// 1 for the same word, less for a near miss, 0 for a different one.
+    /// 1 when the heard word `a` is the script's word `b`, less for a near miss, 0 for a different one.
     static func similarity(_ a: String, _ b: String) -> Double {
         if a == b { return 1 }
         let n = max(a.count, b.count), m = min(a.count, b.count)
-        guard m >= 4, n - m <= 3 else { return 0 }
+        guard m >= 4 else { return 0 }
+        guard n - m <= 3 else { return b.hasPrefix(a) ? 0.5 : 0 }   // the start of a word still being said, "dash" for "dashboard": too little on its own
         let allowed = n >= 8 ? 2 : 1
         if a.hasPrefix(b) || b.hasPrefix(a) { return 0.8 }          // plurals, "-ing", half-heard words
         return editDistance(Array(a), Array(b), limit: allowed) <= allowed ? 0.8 : 0

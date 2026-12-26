@@ -46,7 +46,7 @@ final class PrompterController {
             observers.append(workspace.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { self?.pauseForSleep() } })
         }
-        model.voiceFollower.onHeard = { [weak self] in self?.heard($0) }
+        model.voiceFollower.onHeard = { [weak self] in self?.heard($0) ?? false }
         watchModel()
     }
 
@@ -307,11 +307,12 @@ final class PrompterController {
 
     // MARK: Voice
 
-    private func heard(_ words: [String]) {
+    private func heard(_ words: [String]) -> Bool {
         let cursor = matcher.cursor(at: engine.voicePosition)
-        guard let next = matcher.advance(from: cursor, heard: words) else { return }
+        guard let next = matcher.advance(from: cursor, heard: words) else { return false }
         engine.follow(to: matcher.progress(of: next, total: engine.totalWeight))
         wake()
+        return true
     }
 
     private func reanchorVoice() {
@@ -382,7 +383,7 @@ final class PrompterController {
         } else if abs(gap) < 0.002 {
             if gap != 0 { state.position = goal }
         } else {
-            state.position = scrubPosition != nil ? goal : state.position + gap * (1 - exp(-dt / (engine.followsVoice ? 0.12 : 0.06)))
+            state.position = scrubPosition != nil ? goal : state.position + gap * (1 - exp(-dt / (engine.followsVoice ? 0.09 : 0.06)))
         }
         if !engine.needsTicks, state.reduceMotion || state.position == goal { link.isPaused = true }
     }

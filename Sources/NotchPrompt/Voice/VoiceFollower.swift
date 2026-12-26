@@ -29,8 +29,8 @@ final class VoiceFollower {
 
     private(set) var state: State = isSupported ? .idle : .needsNewerSystem
     private(set) var languages: [Locale] = []
-    /// The latest words heard, oldest first.
-    @ObservationIgnored var onHeard: ([String]) -> Void = { _ in }
+    /// The latest words heard, oldest first. Answers whether they moved the script.
+    @ObservationIgnored var onHeard: ([String]) -> Bool = { _ in false }
 
     @ObservationIgnored private var session: AnyObject?
     /// Bumped the moment anything new is asked for, so work still under way for an older request ends without touching the microphone.
@@ -94,8 +94,8 @@ final class VoiceFollower {
         session = recognizer        // from here on stop() reaches it, even while it is still starting
         do {
             try await recognizer.start(hints: hints) { [weak self] words in
-                guard let self, mine == self.generation else { return }
-                self.onHeard(words)
+                guard let self, mine == self.generation else { return false }
+                return self.onHeard(words)
             } onFailure: { [weak self] message in
                 guard let self, mine == self.generation else { return }
                 self.stop()
@@ -134,60 +134,77 @@ final class VoiceFollower {
 @available(macOS 26, *)
 @MainActor
 private final class Recognizer {
-    private enum Module {
-        case speech(SpeechTranscriber), dictation(DictationTranscriber)
-        var module: any SpeechModule { switch self { case .speech(let m): m; case .dictation(let m): m } }
-    }
-
-    private let module: Module
+    /// Two of the system's transcribers listen at once. Dictation reports each word 0.1 to 0.2 s after it is said, so it sets the pace.
+    /// The other hands over its words about once a second but mishears less, so it catches what dictation missed.
+    private var quick: DictationTranscriber?
+    private var careful: SpeechTranscriber?
+    private var modules: [any SpeechModule] { (quick.map { [$0] } ?? []) + (careful.map { [$0] } ?? []) }
     private var analyzer: SpeechAnalyzer?
     private var tasks: [Task<Void, Never>] = []
+    private var burst: Task<Void, Never>?
     private var microphone: Microphone?
     private var observer: NSObjectProtocol?
-    private var confirmed: [(word: String, time: Double)] = []
+    /// The last finished words of each transcriber.
+    private var quicklyConfirmed: [String] = [], carefullyConfirmed: [String] = []
     private var ignoreBefore = 0.0
+    /// The point in the audio up to which dictation has moved the script, and the number of words it had heard by then.
+    private var movedUntil = 0.0, movedCount = 0
+    /// Words dictation has heard in finished utterances, and in all.
+    private var finishedCount = 0, heardCount = 0
+    /// What the careful transcriber had heard while dictation was up to date: the same speech, maybe in other words ("we're" for "we are").
+    private var accountedFor: [String] = []
+    /// Words in dictation's utterance so far, how many of them came before the last `forget()`, and whether nothing said after it was heard yet.
+    private var uttered = 0, forgotten = 0, hasForgotten = false
     private var isStopped = false
 
     /// The script is paced and matched word by word, which needs spaces between words.
     private static func hasSpaces(_ l: Locale) -> Bool { !["zh", "yue", "ja", "th", "lo", "km", "my"].contains(l.language.languageCode?.identifier) }
 
     static func languages() async -> [Locale] {
-        await (SpeechTranscriber.isAvailable ? SpeechTranscriber.supportedLocales : DictationTranscriber.supportedLocales)
-            .filter(hasSpaces)
+        let all = await DictationTranscriber.supportedLocales + (SpeechTranscriber.isAvailable ? SpeechTranscriber.supportedLocales : [])
+        return Dictionary(all.filter(hasSpaces).map { ($0.identifier(.bcp47), $0) }) { first, _ in first }.values
             .sorted { ($0.localizedName ?? "") < ($1.localizedName ?? "") }
     }
 
     init?(locale: Locale) async {
         guard Self.hasSpaces(locale) else { return nil }
+        if let l = await DictationTranscriber.supportedLocale(equivalentTo: locale) {
+            quick = DictationTranscriber(locale: l, contentHints: [], transcriptionOptions: [],
+                                         reportingOptions: [.volatileResults, .frequentFinalization], attributeOptions: [.audioTimeRange])
+        }
         if SpeechTranscriber.isAvailable, let l = await SpeechTranscriber.supportedLocale(equivalentTo: locale) {
-            module = .speech(SpeechTranscriber(locale: l, transcriptionOptions: [], reportingOptions: [.volatileResults, .fastResults],
-                                               attributeOptions: [.audioTimeRange]))
-        } else if let l = await DictationTranscriber.supportedLocale(equivalentTo: locale) {
-            module = .dictation(DictationTranscriber(locale: l, contentHints: [], transcriptionOptions: [],
-                                                     reportingOptions: [.volatileResults, .frequentFinalization], attributeOptions: [.audioTimeRange]))
-        } else { return nil }
+            careful = SpeechTranscriber(locale: l, transcriptionOptions: [], reportingOptions: [.volatileResults, .fastResults],
+                                        attributeOptions: [.audioTimeRange])
+        }
+        if quick == nil, careful == nil { return nil }
     }
 
     /// The system downloads the language model if it isn't there yet; the app itself makes no network requests.
     func install(progress: @escaping @Sendable (Double) -> Void) async throws {
-        guard let request = try await AssetInventory.assetInstallationRequest(supporting: [module.module]) else { return }
-        progress(0)
-        let watch = request.progress.observe(\.fractionCompleted) { p, _ in progress(p.fractionCompleted) }
-        defer { watch.invalidate() }
-        try await request.downloadAndInstall()
+        do {
+            guard let request = try await AssetInventory.assetInstallationRequest(supporting: modules) else { return }
+            progress(0)
+            let watch = request.progress.observe(\.fractionCompleted) { p, _ in progress(p.fractionCompleted) }
+            defer { watch.invalidate() }
+            try await request.downloadAndInstall()
+        } catch {       // offline, say: one transcriber that is already here is enough
+            if let m = quick, await AssetInventory.status(forModules: [m]) != .installed { quick = nil }
+            if let m = careful, await AssetInventory.status(forModules: [m]) != .installed { careful = nil }
+            if modules.isEmpty { throw error }
+        }
     }
 
-    func start(hints: [String], onHeard: @escaping @MainActor ([String]) -> Void, onFailure: @escaping @MainActor (String) -> Void) async throws {
-        let analyzer = SpeechAnalyzer(modules: [module.module], options: .init(priority: .userInitiated, modelRetention: .lingering))
+    func start(hints: [String], onHeard: @escaping @MainActor ([String]) -> Bool, onFailure: @escaping @MainActor (String) -> Void) async throws {
+        let analyzer = SpeechAnalyzer(modules: modules, options: .init(priority: .userInitiated, modelRetention: .lingering))
         self.analyzer = analyzer
         if !hints.isEmpty {
             let context = AnalysisContext()
             context.contextualStrings[.general] = hints
             try? await analyzer.setContext(context)
         }
-        guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [module.module]) else { throw VoiceError.noAudioFormat }
+        guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: modules) else { throw VoiceError.noAudioFormat }
         guard !isStopped else { throw CancellationError() }
-        let mic = try Microphone(format: format)
+        let mic = Microphone(format: format) { Task { @MainActor in onFailure(L.voiceNoInput) } }
         microphone = mic
         listen(onHeard: onHeard, onFailure: onFailure)
         try await analyzer.start(inputSequence: mic.stream)
@@ -199,35 +216,71 @@ private final class Recognizer {
         }
     }
 
-    private func listen(onHeard: @escaping @MainActor ([String]) -> Void, onFailure: @escaping @MainActor (String) -> Void) {
-        tasks.append(Task { [weak self, module] in
-            do {
-                switch module {
-                case .speech(let m):
-                    for try await r in m.results { self?.handle(r.text, final: r.range.end <= r.resultsFinalizationTime, onHeard) }
-                case .dictation(let m):
-                    for try await r in m.results { self?.handle(r.text, final: r.range.end <= r.resultsFinalizationTime, onHeard) }
-                }
-            } catch is CancellationError {
-            } catch { onFailure(error.localizedDescription) }
-        })
+    private func listen(onHeard: @escaping @MainActor ([String]) -> Bool, onFailure: @escaping @MainActor (String) -> Void) {
+        if let quick {
+            tasks.append(Task { [weak self] in
+                do { for try await r in quick.results { self?.hearQuickly(r.text, until: r.range.end.seconds, final: r.range.end <= r.resultsFinalizationTime, onHeard) } }
+                catch is CancellationError {} catch { onFailure(error.localizedDescription) }
+            })
+        }
+        if let careful {
+            tasks.append(Task { [weak self] in
+                do { for try await r in careful.results { self?.hearCarefully(r.text, until: r.range.end.seconds, final: r.range.end <= r.resultsFinalizationTime, onHeard) } }
+                catch is CancellationError {} catch { onFailure(error.localizedDescription) }
+            })
+        }
     }
 
-    private func handle(_ text: AttributedString, final: Bool, _ onHeard: @MainActor ([String]) -> Void) {
-        var words: [(word: String, time: Double)] = []
-        for run in text.runs {
-            let time = run.audioTimeRange?.start.seconds ?? .infinity
-            guard time >= ignoreBefore else { continue }
-            words += ScriptMatcher.tokens(String(text[run.range].characters)).map { ($0, time) }
+    /// Dictation's utterance can run for a minute with only its start time, so words from before a move by hand are left out by count.
+    private func hearQuickly(_ text: AttributedString, until end: Double, final: Bool, _ onHeard: @MainActor ([String]) -> Bool) {
+        let utterance = ScriptMatcher.tokens(String(text.characters))
+        if end <= ignoreBefore {
+            forgotten = utterance.count             // said before the move, recognised after it
+        } else if hasForgotten {
+            hasForgotten = false                    // of several words that arrive together only the last was surely said after it
+            forgotten = max(forgotten, utterance.count - 1)
         }
-        let all = confirmed + words
-        if final { confirmed = Array(all.suffix(ScriptMatcher.tail)) }
-        if !words.isEmpty { onHeard(all.suffix(ScriptMatcher.tail).map(\.word)) }
+        let words = utterance.dropFirst(forgotten)
+        let all = Array((quicklyConfirmed + words).suffix(ScriptMatcher.tail))
+        uttered = final ? 0 : utterance.count
+        heardCount = finishedCount + utterance.count
+        if final { finishedCount = heardCount }
+        if final { quicklyConfirmed = all; forgotten = max(0, forgotten - utterance.count) }
+        if !words.isEmpty, onHeard(all) { movedUntil = end; movedCount = heardCount }
+    }
+
+    /// These words come in bursts that spell out the last second again, so only the end of a burst counts, and dictation gets a head start.
+    /// Words said before the one that last moved the script are dropped: the reader may have skipped since.
+    /// So is the same speech in other words, unless dictation heard something it could not place.
+    private func hearCarefully(_ text: AttributedString, until end: Double, final: Bool, _ onHeard: @escaping @MainActor ([String]) -> Bool) {
+        var words: [String] = []
+        for run in text.runs where run.audioTimeRange?.start.seconds ?? .infinity >= ignoreBefore {
+            words += ScriptMatcher.tokens(String(text[run.range].characters))
+        }
+        let all = Array((carefullyConfirmed + words).suffix(ScriptMatcher.tail))
+        if final { carefullyConfirmed = all }
+        guard !words.isEmpty else { return }
+        burst?.cancel()
+        if quick == nil { _ = onHeard(all); return }
+        burst = Task {
+            try? await Task.sleep(for: .milliseconds(200))
+            if Task.isCancelled || end <= movedUntil { return }
+            if heardCount <= movedCount {
+                if end <= movedUntil + 0.6 { accountedFor = all }
+                if all == accountedFor { return }
+            }
+            _ = onHeard(all)
+        }
     }
 
     func forget() {
-        confirmed = []
+        quicklyConfirmed = []
+        carefullyConfirmed = []
+        accountedFor = []
         ignoreBefore = microphone?.secondsHeard ?? 0
+        forgotten = uttered
+        hasForgotten = true
+        burst?.cancel()
     }
 
     func stop() {
@@ -236,6 +289,7 @@ private final class Recognizer {
         observer = nil
         microphone?.stop()
         microphone = nil
+        burst?.cancel()
         tasks.forEach { $0.cancel() }
         tasks = []
         if let analyzer { Task { await analyzer.cancelAndFinishNow() } }
@@ -262,9 +316,14 @@ private final class Microphone: @unchecked Sendable {
     private let format: AVAudioFormat
     private let lock = NSLock()
     private var frames: AVAudioFramePosition = 0
+    /// Used on the capture thread only. Follows the buffers' own format, which changes with the input device.
+    private var converter: AVAudioConverter?
 
-    init(format: AVAudioFormat) throws {
+    private let onFailure: @Sendable () -> Void
+
+    init(format: AVAudioFormat, onFailure: @escaping @Sendable () -> Void) {
         self.format = format
+        self.onFailure = onFailure
         (stream, feed) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(100))
     }
 
@@ -276,11 +335,9 @@ private final class Microphone: @unchecked Sendable {
         #endif
         let input = engine.inputNode
         let source = input.outputFormat(forBus: 0)
-        guard source.sampleRate > 0, source.channelCount > 0,
-              let converter = AVAudioConverter(from: source, to: format) else { throw VoiceError.noInput }
-        input.installTap(onBus: 0, bufferSize: AVAudioFrameCount(source.sampleRate / 10), format: source) { [weak self] buffer, _ in
-            self?.push(buffer, converter)
-        }
+        guard source.sampleRate > 0, source.channelCount > 0, AVAudioConverter(from: source, to: format) != nil else { throw VoiceError.noInput }
+        // No format: naming one that a device switch just made stale is a crash, not an error.
+        input.installTap(onBus: 0, bufferSize: AVAudioFrameCount(source.sampleRate / 10), format: nil) { [weak self] buffer, _ in self?.push(buffer) }
         engine.prepare()
         try engine.start()
     }
@@ -304,27 +361,29 @@ private final class Microphone: @unchecked Sendable {
     /// Development: a recording in place of the microphone, at normal speed.
     private func play(_ path: String) throws {
         let file = try AVAudioFile(forReading: URL(fileURLWithPath: path)), source = file.processingFormat
-        guard let converter = AVAudioConverter(from: source, to: format) else { throw VoiceError.noInput }
         playback = Task { [weak self] in
             while !Task.isCancelled, let b = AVAudioPCMBuffer(pcmFormat: source, frameCapacity: AVAudioFrameCount(source.sampleRate / 10)) {
                 if (try? file.read(into: b)) == nil || b.frameLength == 0 { b.frameLength = b.frameCapacity }     // then silence, as in a room
-                self?.push(b, converter)
+                self?.push(b)
                 try? await Task.sleep(for: .milliseconds(100))
             }
         }
     }
     #endif
 
-    private func push(_ buffer: AVAudioPCMBuffer, _ converter: AVAudioConverter) {
+    private func push(_ buffer: AVAudioPCMBuffer) {
+        if converter?.inputFormat != buffer.format { converter = AVAudioConverter(from: buffer.format, to: format) }
+        guard let converter else { return onFailure() }
         let capacity = AVAudioFrameCount(Double(buffer.frameLength) * format.sampleRate / buffer.format.sampleRate) + 32
         guard let out = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: capacity) else { return }
         var given = false
-        converter.convert(to: out, error: nil) { _, status in
+        let result = converter.convert(to: out, error: nil) { _, status in
             if given { status.pointee = .noDataNow; return nil }
             given = true
             status.pointee = .haveData
             return buffer
         }
+        guard result != .error else { return onFailure() }
         guard out.frameLength > 0 else { return }
         lock.withLock { frames += AVAudioFramePosition(out.frameLength) }
         feed.yield(AnalyzerInput(buffer: out))

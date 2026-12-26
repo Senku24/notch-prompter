@@ -32,7 +32,7 @@ Keep the active line near the camera. Let reading rest on a stationary line unti
 - Close fades content and the edge over 0.12 s. The shell tucks in with a 0.3 s smooth animation. The controller then orders the panel out.
 - Hover adds 24 × 6 pt to the shell using a 0.3 s response and 0.9 damping spring. Text stays in place. Header and footer changes use 0.15 s fades. Countdown digits and the edge exit use 0.2 s fades. A shortcut speed confirmation lasts 1.2 s.
 - Timed reading holds between line changes. The engine eases between slots within 0.14 of a line on either side of the break. The display follows with a 0.06 s time constant. Timed pace itself eases with a 0.12 s time constant.
-- Voice changes slots when the current line is consumed, within half a word of its end. Matched progress uses a critically damped approach with an angular frequency of 4.5 per second. The display follows with a 0.12 s time constant. Scrubbing moves directly and hands control back 0.6 s after the last scroll event.
+- Voice changes slots when the current line is consumed, within half a word of its end. Matched progress uses a critically damped approach with an angular frequency of 16 per second. The display follows with a 0.09 s time constant. Scrubbing moves directly and hands control back 0.6 s after the last scroll event.
 
 ## Accessibility
 
