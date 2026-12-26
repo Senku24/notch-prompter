@@ -6,8 +6,8 @@ Recordings with known word times (synthesised Indian, British, Australian and Ir
 
 | Measure | 2.0.2 | 2.0.3 |
 | --- | --- | --- |
-| Highlight behind the voice, mean | 0.94 to 1.00 s | 0.40 to 0.50 s |
-| Line change after its last word, mean | 1.03 to 1.11 s | 0.43 to 0.55 s |
+| Highlight behind the voice, mean | 0.94 to 1.00 s | 0.46 to 0.55 s |
+| Line change after its last word, mean | 1.03 to 1.11 s | 0.48 to 0.61 s |
 | Script finished | One of three runs stopped two words short | All runs |
 
 The script waited through an off-script remark in both runs that had one. The app's own CPU time was about 2 to 3% of the audio length; recognition runs in a system process. A live microphone, a change of input device while reading and the first download of the second language model remain unverified.
