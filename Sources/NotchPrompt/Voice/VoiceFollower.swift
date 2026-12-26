@@ -149,6 +149,8 @@ private final class Recognizer {
     private var ignoreBefore = 0.0
     /// The point in the audio up to which dictation has moved the script.
     private var movedUntil = 0.0
+    /// What the careful transcriber had heard while dictation was up to date: the same speech, maybe in other words ("we're" for "we are").
+    private var accountedFor: [String] = []
     /// Words in dictation's utterance so far, how many of them came before the last `forget()`, and whether nothing said after it was heard yet.
     private var uttered = 0, forgotten = 0, hasForgotten = false
     private var isStopped = false
@@ -255,12 +257,17 @@ private final class Recognizer {
         guard !words.isEmpty else { return }
         burst?.cancel()
         if quick == nil { _ = onHeard(all); return }
-        burst = Task { try? await Task.sleep(for: .milliseconds(200)); if !Task.isCancelled, end > movedUntil { _ = onHeard(all) } }
+        burst = Task {
+            try? await Task.sleep(for: .milliseconds(200))
+            if Task.isCancelled { return }
+            if end <= movedUntil + 0.3 { accountedFor = all } else if all != accountedFor { _ = onHeard(all) }
+        }
     }
 
     func forget() {
         quicklyConfirmed = []
         carefullyConfirmed = []
+        accountedFor = []
         ignoreBefore = microphone?.secondsHeard ?? 0
         forgotten = uttered
         hasForgotten = true

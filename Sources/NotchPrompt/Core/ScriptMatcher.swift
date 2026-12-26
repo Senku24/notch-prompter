@@ -96,8 +96,8 @@ struct ScriptMatcher {
         guard let b = best else { return nil }
         let step = b.index - cursor
         // Words that fit what was read before better than anything further on, or that end on the word just read, are no news.
-        // Fitting both places equally well, they are the second reading of a sentence that comes twice.
-        guard b.cell.score > alreadyRead - 1e-9, b.cell.score > justRead + 1e-9 || step == 1 else { return nil }
+        // Fitting both places about equally well, a word left out at most, they are the second reading of a sentence that comes twice.
+        guard b.cell.score > alreadyRead - 0.6, b.cell.score > justRead + 1e-9 || step == 1 else { return nil }
         switch step {
         case ...0: return nil
         case 1...4: return b.cell.score >= 0.6 && (b.cell.hits >= 2 || step <= 2) ? b.index : nil

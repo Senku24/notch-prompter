@@ -26,6 +26,8 @@ final class ScriptTests: XCTestCase {
         XCTAssertEqual(again.advance(from: 3, heard: ["try", "again", "then", "try", "again"]), 5)
         XCTAssertEqual(again.advance(from: 3, heard: ["try"]), 4, "a new session after a pause")
         XCTAssertEqual(again.advance(from: 4, heard: ["try", "again"]), 5)
+        let almost = ScriptMatcher(lines: [WrappedLine(text: "We are ready. Now we are all ready.", words: 8)])
+        XCTAssertEqual(almost.advance(from: 6, heard: ["we", "are", "ready"]), 8, "a word left out the second time")
         let safety = "please stay behind the yellow line until boarding"
         let line = ScriptMatcher(lines: [WrappedLine(text: safety + " again " + safety, words: 17)])
         XCTAssertNil(line.advance(from: 8, heard: ScriptMatcher.tokens(safety)), "a sentence just read that comes again")
