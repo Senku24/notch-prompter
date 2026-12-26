@@ -62,7 +62,7 @@ struct ScriptMatcher {
         struct Cell { var score = 0.0, hits = 0, strong = 0 }
         var prev = [Cell](repeating: Cell(), count: hi - lo + 1)
         var best: (index: Int, cell: Cell, rank: Double)?
-        var runnerUp = 0.0, alreadyRead = 0.0
+        var runnerUp = 0.0, alreadyRead = 0.0, justRead = 0.0
         for (i, w) in spoken.enumerated() {
             var row = [Cell](repeating: Cell(), count: hi - lo + 1)
             for j in 1...(hi - lo) {
@@ -79,7 +79,7 @@ struct ScriptMatcher {
                 if row[j - 1].score - 0.5 > c.score { c = row[j - 1]; c.score -= 0.5 }  // script word skipped
                 if c.score <= 0 { c = Cell() }
                 row[j] = c
-                if sim > 0, i >= spoken.count - 2, lo + j <= cursor { alreadyRead = max(alreadyRead, c.score) }
+                if sim > 0, i >= spoken.count - 2, lo + j <= cursor { alreadyRead = max(alreadyRead, c.score); if lo + j == cursor { justRead = c.score } }
                 if sim > 0, i >= spoken.count - 2, lo + j >= cursor {
                     let next = lo + j
                     let rank = c.score - Double(next - cursor) * 0.04
@@ -95,9 +95,9 @@ struct ScriptMatcher {
         }
         guard let b = best else { return nil }
         let step = b.index - cursor
-        // One transcriber runs behind the other. Words that fit the place just read as well as one further on are late, not a skip.
-        // The very next word is no skip, so a sentence that comes twice can still be read to its end.
-        guard b.cell.score > alreadyRead + 1e-9 || step == 1 && b.cell.score > alreadyRead - 1e-9 else { return nil }
+        // Words that fit what was read before better than anything further on, or that end on the word just read, are no news.
+        // Fitting both places equally well, they are the second reading of a sentence that comes twice.
+        guard b.cell.score > alreadyRead - 1e-9, b.cell.score > justRead + 1e-9 || step == 1 else { return nil }
         switch step {
         case ...0: return nil
         case 1...4: return b.cell.score >= 0.6 && (b.cell.hits >= 2 || step <= 2) ? b.index : nil

@@ -29,8 +29,8 @@ final class VoiceFollower {
 
     private(set) var state: State = isSupported ? .idle : .needsNewerSystem
     private(set) var languages: [Locale] = []
-    /// The latest words heard, oldest first.
-    @ObservationIgnored var onHeard: ([String]) -> Void = { _ in }
+    /// The latest words heard, oldest first. Answers whether they moved the script.
+    @ObservationIgnored var onHeard: ([String]) -> Bool = { _ in false }
 
     @ObservationIgnored private var session: AnyObject?
     /// Bumped the moment anything new is asked for, so work still under way for an older request ends without touching the microphone.
@@ -94,8 +94,8 @@ final class VoiceFollower {
         session = recognizer        // from here on stop() reaches it, even while it is still starting
         do {
             try await recognizer.start(hints: hints) { [weak self] words in
-                guard let self, mine == self.generation else { return }
-                self.onHeard(words)
+                guard let self, mine == self.generation else { return false }
+                return self.onHeard(words)
             } onFailure: { [weak self] message in
                 guard let self, mine == self.generation else { return }
                 self.stop()
@@ -147,8 +147,10 @@ private final class Recognizer {
     /// The last finished words of each transcriber.
     private var quicklyConfirmed: [String] = [], carefullyConfirmed: [String] = []
     private var ignoreBefore = 0.0
-    /// Words in dictation's utterance so far, and how many of them came before the last `forget()`.
-    private var uttered = 0, forgotten = 0
+    /// The point in the audio up to which dictation has moved the script.
+    private var movedUntil = 0.0
+    /// Words in dictation's utterance so far, how many of them came before the last `forget()`, and whether nothing said after it was heard yet.
+    private var uttered = 0, forgotten = 0, hasForgotten = false
     private var isStopped = false
 
     /// The script is paced and matched word by word, which needs spaces between words.
@@ -188,7 +190,7 @@ private final class Recognizer {
         }
     }
 
-    func start(hints: [String], onHeard: @escaping @MainActor ([String]) -> Void, onFailure: @escaping @MainActor (String) -> Void) async throws {
+    func start(hints: [String], onHeard: @escaping @MainActor ([String]) -> Bool, onFailure: @escaping @MainActor (String) -> Void) async throws {
         let analyzer = SpeechAnalyzer(modules: modules, options: .init(priority: .userInitiated, modelRetention: .lingering))
         self.analyzer = analyzer
         if !hints.isEmpty {
@@ -210,7 +212,7 @@ private final class Recognizer {
         }
     }
 
-    private func listen(onHeard: @escaping @MainActor ([String]) -> Void, onFailure: @escaping @MainActor (String) -> Void) {
+    private func listen(onHeard: @escaping @MainActor ([String]) -> Bool, onFailure: @escaping @MainActor (String) -> Void) {
         if let quick {
             tasks.append(Task { [weak self] in
                 do { for try await r in quick.results { self?.hearQuickly(r.text, until: r.range.end.seconds, final: r.range.end <= r.resultsFinalizationTime, onHeard) } }
@@ -219,25 +221,31 @@ private final class Recognizer {
         }
         if let careful {
             tasks.append(Task { [weak self] in
-                do { for try await r in careful.results { self?.hearCarefully(r.text, final: r.range.end <= r.resultsFinalizationTime, onHeard) } }
+                do { for try await r in careful.results { self?.hearCarefully(r.text, until: r.range.end.seconds, final: r.range.end <= r.resultsFinalizationTime, onHeard) } }
                 catch is CancellationError {} catch { onFailure(error.localizedDescription) }
             })
         }
     }
 
     /// Dictation's utterance can run for a minute with only its start time, so words from before a move by hand are left out by count.
-    private func hearQuickly(_ text: AttributedString, until end: Double, final: Bool, _ onHeard: @MainActor ([String]) -> Void) {
+    private func hearQuickly(_ text: AttributedString, until end: Double, final: Bool, _ onHeard: @MainActor ([String]) -> Bool) {
         let utterance = ScriptMatcher.tokens(String(text.characters))
-        if end <= ignoreBefore { forgotten = utterance.count }      // said before the move, recognised after it
+        if end <= ignoreBefore {
+            forgotten = utterance.count             // said before the move, recognised after it
+        } else if hasForgotten {
+            hasForgotten = false                    // of several words that arrive together only the last was surely said after it
+            forgotten = max(forgotten, utterance.count - 1)
+        }
         let words = utterance.dropFirst(forgotten)
         let all = Array((quicklyConfirmed + words).suffix(ScriptMatcher.tail))
         uttered = final ? 0 : utterance.count
         if final { quicklyConfirmed = all; forgotten = max(0, forgotten - utterance.count) }
-        if !words.isEmpty { onHeard(all) }
+        if !words.isEmpty, onHeard(all) { movedUntil = end }
     }
 
-    /// These words come in bursts that spell out the last second again. Only the end of a burst is news to dictation.
-    private func hearCarefully(_ text: AttributedString, final: Bool, _ onHeard: @escaping @MainActor ([String]) -> Void) {
+    /// These words come in bursts that spell out the last second again, so only the end of a burst counts, and dictation gets a head start.
+    /// Words said before the one that last moved the script are dropped: the reader may have skipped since.
+    private func hearCarefully(_ text: AttributedString, until end: Double, final: Bool, _ onHeard: @escaping @MainActor ([String]) -> Bool) {
         var words: [String] = []
         for run in text.runs where run.audioTimeRange?.start.seconds ?? .infinity >= ignoreBefore {
             words += ScriptMatcher.tokens(String(text[run.range].characters))
@@ -246,8 +254,8 @@ private final class Recognizer {
         if final { carefullyConfirmed = all }
         guard !words.isEmpty else { return }
         burst?.cancel()
-        if quick == nil { return onHeard(all) }
-        burst = Task { try? await Task.sleep(for: .milliseconds(30)); if !Task.isCancelled { onHeard(all) } }
+        if quick == nil { _ = onHeard(all); return }
+        burst = Task { try? await Task.sleep(for: .milliseconds(200)); if !Task.isCancelled, end > movedUntil { _ = onHeard(all) } }
     }
 
     func forget() {
@@ -255,6 +263,7 @@ private final class Recognizer {
         carefullyConfirmed = []
         ignoreBefore = microphone?.secondsHeard ?? 0
         forgotten = uttered
+        hasForgotten = true
         burst?.cancel()
     }
 
