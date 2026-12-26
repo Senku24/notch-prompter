@@ -2,7 +2,7 @@
 import AppKit
 import SwiftUI
 
-/// Development only: `-demo YES` runs on throwaway data, `-snapshots overlay` or `-snapshots windows` walks through every state and writes PNGs, then quits.
+/// Development only: `-demo YES` runs on throwaway data, `-snapshots overlay` or `-snapshots windows` walks through every state and writes PNGs, `-snapshots store` takes the pictures for the App Store, then quits.
 @MainActor
 enum DebugSupport {
     static var isDemo: Bool { UserDefaults.standard.bool(forKey: "demo") }
@@ -62,6 +62,32 @@ enum DebugSupport {
             print("script without words:", m.voiceFollower.state == .nothingToRead ? "not listening ✓" : "\(m.voiceFollower.state) ✗")
             c.useTimer(); await wait(0.3); panel("voice-timer")
             m.checkHotKeys(); print("shortcuts refused:", m.unavailableHotKeys.map(\.rawValue))
+        } else if part == "store" {
+            func views<V: NSView>(_ type: V.Type, in view: NSView?) -> [V] {
+                guard let view else { return [] }
+                return (view as? V).map { [$0] } ?? view.subviews.flatMap { views(type, in: $0) }
+            }
+            m.width = .large; m.fontSize = 26; m.countdown = 0; m.opacity = 1
+            c.show(); NSApp.windows.forEach { $0.sharingType = .readOnly }
+            await wait(1.8); panel("reading")
+            c.hide(); await wait(0.6)
+            m.voice = true; c.show(fromStart: true); NSApp.windows.forEach { $0.sharingType = .readOnly }
+            for _ in 0..<60 where m.engine.progress < 11 { await wait(0.25) }
+            panel("voice")
+            c.hide(); m.voice = false; await wait(0.6)
+            drawActive(); app.showEditor(); await wait(1.2)
+            guard let editor = NSApp.windows.first(where: { $0.frameAutosaveName == "Editor2" }) else { return }
+            NSApp.activate(ignoringOtherApps: true); editor.makeKeyAndOrderFront(nil); drawActive(editor); await wait(1)
+            let root = editor.contentView?.superview
+            for pace in views(NSSegmentedControl.self, in: root) where pace.segmentCount == 3 { pace.selectedSegment = 1; pace.sendAction(pace.action, to: pace.target) }
+            m.engine.load(position: 0); m.setLength(30); await wait(0.6); save(editor, out, "length")
+            if let field = views(NSSearchField.self, in: root).first {
+                editor.makeFirstResponder(field); field.currentEditor()?.insertText("first reports"); await wait(1)
+                if let hit = m.library.scripts.first(where: { m.matches($0, "first reports") }) { m.select(hit.id) }
+                await wait(0.8); save(editor, out, "search")
+            }
+            app.showSettings(); await wait(1)
+            for w in NSApp.windows { if let tabs = w.contentViewController as? NSTabViewController { w.makeKeyAndOrderFront(nil); drawActive(w); tabs.selectedTabViewItemIndex = 1; await wait(1); save(w, out, "settings") } }
         } else if part == "overlay" {
         c.show()
         NSApp.windows.forEach { $0.sharingType = .readOnly }      // so our own capture sees the panel
@@ -89,6 +115,20 @@ enum DebugSupport {
         }
         print("snapshots: \(out.path)")
         NSApp.terminate(nil)
+    }
+
+    /// The colours of the window in use, also while the Mac is locked and no app can be the active one.
+    private static func drawActive(_ window: NSWindow? = nil) {
+        let yes: @convention(block) (AnyObject) -> Bool = { _ in true }
+        func answerYes(_ type: AnyClass, _ names: [String]) {
+            for name in names { if let method = class_getInstanceMethod(type, NSSelectorFromString(name)) { class_replaceMethod(type, NSSelectorFromString(name), imp_implementationWithBlock(yes), method_getTypeEncoding(method)) } }
+        }
+        answerYes(object_getClass(NSApp)!, ["isActive"])
+        answerYes(window.map { object_getClass($0)! } ?? NSWindow.self, ["isKeyWindow", "isMainWindow", "_hasActiveAppearance", "_hasActiveControls", "_hasKeyAppearance", "_hasMainAppearance"])
+        guard let window else { return }
+        NotificationCenter.default.post(name: NSApplication.didBecomeActiveNotification, object: NSApp)
+        for name in [NSWindow.didBecomeKeyNotification, NSWindow.didBecomeMainNotification] { NotificationCenter.default.post(name: name, object: window) }
+        window.contentView?.superview?.needsDisplay = true
     }
 
     /// An app may capture its own windows without Screen Recording access; the public call for it is gone, the symbol isn't.

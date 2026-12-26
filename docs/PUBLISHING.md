@@ -105,6 +105,8 @@ The name is CueRafter. Set it through `APP_DISPLAY_NAME` in [`project.yml`](../p
 
 App Store Connect accepted the name on December 26, 2026, when the app record was created. A trademark search is still open.
 
+The store listing uses the longer name “CueRafter: Teleprompter” so search can find it. The app keeps the short name.
+
 To use another name, change `APP_DISPLAY_NAME`, build again and change the name in App Store Connect.
 
 ```sh

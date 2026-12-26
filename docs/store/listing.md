@@ -16,55 +16,71 @@ The CueRafter app record exists in App Store Connect. The owner can decide wheth
 
 Counts include spaces and line breaks inside each field.
 
-## Name (9/30 characters)
+## Name (23/30 characters)
 
 ```text
-CueRafter
+CueRafter: Teleprompter
 ```
 
-## Subtitle (28/30 characters)
+The app itself keeps the name CueRafter. The store name adds the word people search for.
+
+## Subtitle (30/30 characters)
 
 ```text
-Teleprompter for video calls
+Notch prompter for video calls
 ```
 
-## Promotional text (147/170 characters)
+## Keywords (98/100 characters and bytes)
 
 ```text
-Read just below the camera. Set a target length or let the script follow your voice on macOS 26 or later. Come back to the same line after a break.
+script,voice,scroll,reader,floating,speech,cue,card,camera,presenter,speaker,note,eye,contact,text
 ```
 
-## Description (1793/4000 characters)
+Words in the name and subtitle already count in search, so the keywords do not repeat them.
+
+## Promotional text (154/170 characters)
 
 ```text
-Keep your notes close to the camera during a presentation, interview or video call. Your script drops down from the MacBook notch and stays above your work without taking keyboard focus. On a display without a notch, it opens at the top center.
+On macOS 26 or later, let the script follow your voice. Stop to take a question and the text waits. Even after you quit, each script remembers your place.
+```
 
-Start with a practice script, write your own or drag in a text or Markdown file. Search your library by title or by a phrase you remember. Duplicate a script to try a different opening.
+## Description (1744/4000 characters)
 
-Choose a pace
-Set a speed from 60 to 240 words per minute, or set a target duration and let the editor calculate the pace. Follow the progress bar and check the estimated time left as you read.
+```text
+Read your script just below the camera to keep your gaze near the lens during video calls. Your notes stay on top while your active app keeps keyboard focus.
+
+No account. No data collected. On macOS 26 or later, voice recognition runs on your Mac. CueRafter never saves audio or transcripts.
 
 Read one line at a time
-A light traces the edge during the countdown. Click to skip it. Each line holds still while you read, then moves up at the break. Move the pointer over the text to reveal the controls and slow timed reading to half speed.
+Your script opens just below the notch or at the top center of a display without one. Each line holds still while you read, then moves up at the break.
 
-Find your place
-Click to pause or resume. Scroll with two fingers to repeat a passage or skip ahead. Use keyboard shortcuts to move one line at a time. Each script remembers your place, even after you quit.
+Set your pace
+Choose a speed from 60 to 240 words per minute. Or set a target duration and let CueRafter calculate the pace. Check the estimated time left as you read. Move the pointer over the text to slow timed reading to half speed.
 
-Follow your voice
-On macOS 26 or later, the prompter advances when it recognizes words from the script. It waits while you are silent. Voice following is optional and requires microphone access and a supported language. Speech recognition runs on your Mac. Audio and transcripts are never saved.
+Let the script follow your voice
+On macOS 26 or later, CueRafter can advance as it recognizes words from your script. It waits when you stop speaking or go off script. Voice following is optional and requires microphone access and a supported language. Timed reading works without the microphone.
+
+Pick up where you left off
+Click to pause or resume. Scroll with two fingers to repeat a passage or skip ahead. Each unfinished script remembers your place, even after you quit.
+
+Find a script by phrase
+Write or paste a script, or drag in a plain text or Markdown file. Search by title or by a few words you remember. Duplicate a script to try a different opening.
 
 Adjust the view
-Choose a display, change the text size and background opacity, and preview two to five lines at a time. The prompter supports VoiceOver labels, Reduce Motion, Reduce Transparency and Increase Contrast.
+Choose a display and preview two to five lines. Adjust the width, text size and background opacity. CueRafter supports VoiceOver and respects Reduce Motion, Reduce Transparency and Increase Contrast.
 
-Scripts stay on your Mac. No account is needed. The app collects no data.
-
-If you share your screen, share a single window and test first. The prompter may appear in a screen share or recording.
+Before you share
+The prompter may appear in a screen share or recording. Share a single window and test what others can see before opening a private script.
 ```
 
-## Keywords (97/100 characters and bytes)
+## English (U.K.)
+
+Many storefronts, including the UK and India, show this language. The name, subtitle, keywords and screenshots are the same. The description only changes "top center" to "top centre" and "recognizes" to "recognises".
+
+### Promotional text (144/170 characters)
 
 ```text
-script,notch,camera,speech,presentation,interview,rehearsal,webinar,voice,recording,notes,speaker
+Set a target time for your talk and CueRafter calculates the pace. Rehearse a few lines now and pick up where you left off, even after you quit.
 ```
 
 ## What's new (1326/4000 characters)
@@ -100,6 +116,10 @@ This is a menu bar app. The menu bar icon is always available while the app is r
 The pictures are in [screenshots](screenshots), 2880 × 1800, made by `scripts/store_shots.sh`.
 
 1. Read just below the camera
-2. Let the script follow your voice
-3. Find any script by phrase
-4. Choose how many lines to show
+2. It follows your voice (smaller: Optional on macOS 26 or later)
+3. Set a length. Stay on time
+4. Keep typing while you read
+5. Find a script by phrase
+6. Show two to five lines
+
+Header and search result images exist only for iPhone and iPad apps. On the Mac App Store, search shows the first screenshots.

@@ -315,7 +315,6 @@ final class PrompterController {
     }
 
     private func reanchorVoice() {
-        matcher.heardFrom = matcher.cursor(at: engine.voicePosition)
         if isListening { model.voiceFollower.forget() }
     }
 
@@ -330,7 +329,6 @@ final class PrompterController {
         guard wanted != isListening || wanted && listeningLocale != model.voiceLocale else { return }
         isListening = wanted
         listeningLocale = model.voiceLocale
-        if wanted { matcher.heardFrom = matcher.cursor(at: engine.voicePosition) }
         if wanted { model.voiceFollower.start(locale: model.voiceLocale, hints: matcher.hints) } else { model.voiceFollower.stop() }
     }
 
