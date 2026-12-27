@@ -28,6 +28,8 @@ final class PrompterController {
     /// The overlay came on screen or left it.
     var onVisibility: () -> Void = {}
     var onEdit: () -> Void = {}
+    /// The reader used one of the controls, a shortcut or a click.
+    var onAction: (HotKeyAction) -> Void = { _ in }
 
     init(model: AppModel) {
         self.model = model
@@ -211,6 +213,7 @@ final class PrompterController {
         case .back: endScrub(); engine.step(lines: -1); reanchorVoice()
         case .forward: endScrub(); engine.step(lines: 1); reanchorVoice()
         }
+        onAction(action)
         if confirm, action == .slower || action == .faster { flash(L.wpm(engine.baseWPM)) }
         wake()
     }

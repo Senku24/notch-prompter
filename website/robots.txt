@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://cuerafter.paulnixon.in/sitemap.xml

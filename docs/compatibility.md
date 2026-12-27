@@ -1,5 +1,11 @@
 # Compatibility and verification
 
+## CueRafter 2.0.4, first-run tour
+
+Observed 2026-12-27 on build 6. All 15 unit tests passed. The `-snapshots tour` run advanced through all three steps, repeated its line when left alone, and left the reader’s scripts and reading place unchanged.
+
+Still to check are a physical notch, VoiceOver by ear, and macOS 14 and 15.
+
 ## CueRafter 2.0.3, voice delay, observed 2026-12-27
 
 Recordings with known word times (synthesised Indian, British, Australian and Irish voices, 60 and 161 words) and short scripts with repeated or skipped sentences were replayed in real time through the recogniser, matcher and engine on an Apple M4 with macOS 27.2.1.

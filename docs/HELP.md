@@ -2,7 +2,11 @@
 
 ## Start reading
 
-On the welcome screen, choose **Try the Practice Script** or **Write a Script**. To return to the welcome screen, open the editor and choose **Help > Show Welcome**.
+When you see **Look up**, choose **Start Tour** or press the show or minimize shortcut (Control-Command-P by default). The prompter opens and asks you to click the text to pause, scroll over it with two fingers, then use the shortcut to hide and show it. Each step advances on its own when you finish it. The prompter repeats its line if you leave it alone. Choose **Next** to skip a step or **Skip Tour** to open the editor.
+
+On the last page, choose **Write a Script** or **Try the Practice Script**. On macOS 26 or later, **Follow my voice** is off by default. Turn it on to request microphone access. The prompter may appear in a screen share or recording. Share a single window and test first.
+
+The tour keeps your saved scripts and reading place intact. To replay it, open the editor and choose **Help > Show Welcome**.
 
 Look for the CueRafter icon with left-aligned lines in the macOS menu bar at the top of the screen. It is available while CueRafter is running, even with no window open. Click it and choose **Open Script Editor**.
 

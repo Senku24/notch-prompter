@@ -2,7 +2,7 @@
 import AppKit
 import SwiftUI
 
-/// Development only: `-demo YES` runs on throwaway data, `-snapshots overlay` or `-snapshots windows` walks through every state and writes PNGs, `-snapshots store` takes the pictures for the App Store, then quits.
+/// Development only: `-demo YES` runs on throwaway data, `-snapshots overlay` or `-snapshots windows` walks through every state and writes PNGs, `-snapshots tour` walks through the first run, `-snapshots store` takes the pictures for the App Store, then quits.
 @MainActor
 enum DebugSupport {
     static var isDemo: Bool { UserDefaults.standard.bool(forKey: "demo") }
@@ -88,6 +88,31 @@ enum DebugSupport {
             }
             app.showSettings(); await wait(1)
             for w in NSApp.windows { if let tabs = w.contentViewController as? NSTabViewController { w.makeKeyAndOrderFront(nil); drawActive(w); tabs.selectedTabViewItemIndex = 1; await wait(1); save(w, out, "settings") } }
+        } else if part == "tour" {
+            m.prefs.welcomed = false
+            drawActive(); app.showWelcome(); await wait(1)
+            guard let tour = app.tour, let w = NSApp.windows.first(where: { $0.title == L.welcomeMenu }) else { return }
+            drawActive(w); await wait(0.5); save(w, out, "opening")
+            tour.perform(.toggle)
+            NSApp.windows.forEach { $0.sharingType = .readOnly }
+            await wait(2); save(w, out, "pause"); panel("pause-panel")
+            NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.screensDidSleepNotification, object: nil); await wait(1.8)
+            print("display asleep:", tour.stage, tour.isDone); tour.controller.startOver(); await wait(0.5)
+            tour.controller.perform(.pause); await wait(0.6); save(w, out, "pause-done"); await wait(1.6)
+            print("after pausing:", tour.stage)
+            save(w, out, "scroll"); panel("scroll-panel"); await wait(12)
+            print("left alone, it says it again:", tour.stage, tour.model.engine.phase, Int(tour.model.engine.progress))
+            tour.model.engine.setScrubbing(true); await wait(0.3); tour.model.engine.setScrubbing(false); await wait(1.8)
+            print("after scrolling:", tour.stage); save(w, out, "hide"); panel("hide-panel")
+            tour.perform(.toggle); await wait(1); save(w, out, "hidden"); print("hidden:", tour.stage, tour.isDone, tour.model.prompterVisible)
+            tour.perform(.toggle); await wait(1.9); save(w, out, "cards"); print("after hiding and showing:", tour.stage)
+            await wait(3); save(w, out, "ending"); panel("ending-panel")
+            app.showWelcome(); print("asked for again while open:", tour.stage)
+            NSApp.hide(nil); await wait(0.5); app.showEditor(); await wait(0.8)
+            print("editor opened while hidden: tour open", tour.isOpen, "window empty", w.contentViewController == nil)
+            app.showWelcome(); await wait(0.5); tour.begin(); await wait(1); print("replayed:", tour.stage, "microphone:", tour.model.voice)
+            NSApp.windows.first { $0.title == L.welcomeMenu && $0.isVisible }?.close(); await wait(0.6)
+            print("closed:", m.prefs.welcomed, tour.model.prompterVisible, "own scripts:", m.library.scripts.count, "selected at:", m.engine.progress)
         } else if part == "overlay" {
         c.show()
         NSApp.windows.forEach { $0.sharingType = .readOnly }      // so our own capture sees the panel
