@@ -12,7 +12,8 @@ const p = { text: "", lines: [], weights: [], total: 0, at: 0, shown: 0, wpm: 14
 const words = t => t.split(/\s+/).filter(Boolean);
 // Some languages write without spaces, so long runs are counted and broken by the browser's own rules.
 const cut = (t, by) => window.Intl?.Segmenter ? [...new Intl.Segmenter(undefined, { granularity: by }).segment(t)] : [...t].map(segment => ({ segment, isWordLike: true }));
-const tally = t => words(t).reduce((n, w) => n + (w.length > 12 ? Math.max(1, cut(w, "word").filter(s => s.isWordLike).length) : 1), 0);
+const spaceless = /[\u0e00-\u0eff\u1000-\u109f\u1780-\u17ff\u3040-\u30ff\u3400-\u9fff]/;
+const tally = t => words(t).reduce((n, w) => n + (w.length > 12 || spaceless.test(w) ? Math.max(1, cut(w, "word").filter(s => s.isWordLike).length) : 1), 0);
 function wrap(text) {
   ruler.font = `600 ${innerWidth <= 820 ? 20 : 22}px -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "Segoe UI", sans-serif`;
   const max = linesBox.clientWidth - 40, out = [];

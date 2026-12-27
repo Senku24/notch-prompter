@@ -32,7 +32,9 @@ final class Tour {
         model.hotKeys = own.hotKeys
         model.addScript(name: L.appName)       // the prompter's header shows it on displays without a notch
         controller = PrompterController(model: model)
-        controller.onAction = { [weak self] in if $0 == .pause { self?.did(.pause) } }
+        controller.onAction = { [weak self] in
+            if $0 == .pause, let engine = self?.model.engine, engine.phase == .running, engine.isPaused { self?.did(.pause) }
+        }
         watch()
     }
 
