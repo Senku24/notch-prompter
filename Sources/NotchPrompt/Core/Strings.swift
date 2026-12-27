@@ -140,12 +140,28 @@ enum L {
     static let restoreDefaults = "Restore Defaults"
 
     // MARK: Welcome
-    static let welcomeTitle = "Keep your script close to the camera"
-    static let welcomeIntro = "The prompter drops down over the app you’re using. On a MacBook with a notch, it sits right below the camera."
-    static let welcomeToggle = "Show or minimize it without losing your place."
-    static let welcomePause = "Use this shortcut or click the text to pause or resume."
-    static let welcomeScroll = "Scroll with two fingers over the text to move through the script."
-    static let scrollWord = "Scroll"
+    static let tourTitle = "Look up"
+    static let tourBody = "Your prompter is about to drop down from the top of your screen."
+    static let tourStart = "Start Tour"
+    /// {keys} stands for the shortcut that shows and hides the prompter. `says` is what the prompter itself reads out.
+    static let tourSteps: [(ask: String, detail: String, says: String, done: String)] = [
+        (ask: "Click the text to pause", detail: "Click again to resume when you’re ready.",
+         says: "Hi, I’m your prompter. I can wait while you take a sip. Click my text to pause.", done: "Perfect timing."),
+        (ask: "Scroll with two fingers", detail: "Scroll over the text to go back or skip ahead.",
+         says: "I’m happy to repeat myself. To go back or skip ahead, scroll over me with two fingers.", done: "You’ve got it."),
+        (ask: "Hide and show the prompter", detail: "Press {keys} to hide it. Press again to return to the same line.",
+         says: "I’ll save your place. Press {keys} to hide me, then press it again to bring me back.", done: "Nicely done.")
+    ]
+    static let tourComeBack = "Show Prompter"
+    static let tourNext = "Next"
+    static let tourSkip = "Skip Tour"
+    static func tourProgress(_ n: Int, of total: Int) -> String { "\(n) of \(total)" }
+    static let tourEndTitle = "You’re ready for the call."
+    static let tourEndBody = "Write your own script or try a practice run."
+    static let tourEndSays = "That’s enough about me. Can I have a real script now?"
+    static let tourVoice = "Follow my voice"
+    static let tourVoiceNote = "Off by default. With your microphone, I move as you speak and wait when you stop. Everything stays on this Mac."
+    static let tourSharing = "The prompter may appear in screen shares and recordings. Share a single window and test first."
     static let writeScript = "Write a Script"
     static let tryPractice = "Try the Practice Script"
     static let practiceTitle = "Practice script"

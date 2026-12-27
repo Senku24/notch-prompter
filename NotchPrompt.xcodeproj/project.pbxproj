@@ -15,6 +15,7 @@
 		39D68CCA8A465812EC127CCF /* HotKeys.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0912D68D5B95A023480715D /* HotKeys.swift */; };
 		3A21C34CC35EF31042D87C7E /* GeometryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6DA53B7286B1BBE1CCBF0130 /* GeometryTests.swift */; };
 		4679FB44A61C291F2FBF1F8F /* WelcomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4BBAFD9A95204DCC080F0D0A /* WelcomeView.swift */; };
+		51D85FD8CA051D84C5870ADC /* Tour.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E15D030E151195A3D0C50A5 /* Tour.swift */; };
 		53F9C6832B9272A03FB2B47D /* Strings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 911D3513C31D7ED074D7021D /* Strings.swift */; };
 		554BB92FA9324DA0DB51F56E /* NotchShape.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BD1A03FC005C1D67DD1F211 /* NotchShape.swift */; };
 		71AFCD92B19FE1A9756A4A26 /* PrompterPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76765EBEE2E3643CCCFAA1C4 /* PrompterPanel.swift */; };
@@ -50,6 +51,7 @@
 		0EC5E5FB437543F07DDF1011 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		1219C807B08C21D984C98F80 /* NotchPromptTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = NotchPromptTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		24973349B1EF334D27CE7D53 /* DebugSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DebugSupport.swift; sourceTree = "<group>"; };
+		2E15D030E151195A3D0C50A5 /* Tour.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tour.swift; sourceTree = "<group>"; };
 		2E3E1212EB9E6B49AAB5F04E /* NotchGeometry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotchGeometry.swift; sourceTree = "<group>"; };
 		39443222511EA86AD2D1F7D4 /* NotchPrompt.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = NotchPrompt.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		3BD1A03FC005C1D67DD1F211 /* NotchShape.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotchShape.swift; sourceTree = "<group>"; };
@@ -160,6 +162,7 @@
 				76765EBEE2E3643CCCFAA1C4 /* PrompterPanel.swift */,
 				AE29A1668671375559748B8E /* PrompterView.swift */,
 				0EC5E5FB437543F07DDF1011 /* SettingsView.swift */,
+				2E15D030E151195A3D0C50A5 /* Tour.swift */,
 				4BBAFD9A95204DCC080F0D0A /* WelcomeView.swift */,
 			);
 			path = UI;
@@ -302,6 +305,7 @@
 				088ABE601CC31FF6DB9B550D /* SettingsView.swift in Sources */,
 				53F9C6832B9272A03FB2B47D /* Strings.swift in Sources */,
 				1B30A60788BA0C431DB5205D /* TextLayout.swift in Sources */,
+				51D85FD8CA051D84C5870ADC /* Tour.swift in Sources */,
 				75B936B306D7D35BBF5802C2 /* VoiceFollower.swift in Sources */,
 				4679FB44A61C291F2FBF1F8F /* WelcomeView.swift in Sources */,
 				D884083AE566089C4EC046B8 /* main.swift in Sources */,
@@ -367,7 +371,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -387,7 +391,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 2.0.3;
+				MARKETING_VERSION = 2.0.4;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -492,7 +496,7 @@
 				CODE_SIGN_IDENTITY = "-";
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 5;
+				CURRENT_PROJECT_VERSION = 6;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_NS_ASSERTIONS = NO;
@@ -506,7 +510,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 2.0.3;
+				MARKETING_VERSION = 2.0.4;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
