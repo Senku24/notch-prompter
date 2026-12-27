@@ -29,4 +29,4 @@ If **Open at login** was on, check it again in **Settings… > General**.
 - **Screen sharing and recording.** CueRafter may appear in captures. Share a single window and test first.
 - **Voice following.** This requires macOS 26 or later, a supported language and microphone permission. macOS may need to download a language model. Timed reading works without microphone access.
 
-[Installation instructions](https://github.com/Senku24/notch-prompter/blob/main/docs/INSTALL.txt) · [CueRafter help](https://github.com/Senku24/notch-prompter/blob/main/docs/HELP.md) · [Report a problem](https://github.com/Senku24/notch-prompter/issues)
+[Website](https://cuerafter.paulnixon.in) · [Installation instructions](https://github.com/Senku24/notch-prompter/blob/main/docs/INSTALL.txt) · [CueRafter help](https://github.com/Senku24/notch-prompter/blob/main/docs/HELP.md) · [Report a problem](https://github.com/Senku24/notch-prompter/issues)

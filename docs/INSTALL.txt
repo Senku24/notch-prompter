@@ -35,6 +35,9 @@ Control-Command-Return pauses or resumes reading.
 The prompter may appear in a screen share or recording. Share a single
 window and test first.
 
+Website
+https://cuerafter.paulnixon.in
+
 Releases
 https://github.com/Senku24/notch-prompter/releases
 
