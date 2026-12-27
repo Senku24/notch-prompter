@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "cleanUrls": true,
   "redirects": [
-    { "source": "/download", "destination": "https://github.com/Senku24/notch-prompter/releases/download/v2.0.3/CueRafter-2.0.3.dmg", "permanent": false }
+    { "source": "/download", "destination": "https://github.com/Senku24/notch-prompter/releases/download/v2.0.4/CueRafter-2.0.4.dmg", "permanent": false }
   ],
   "headers": [
     { "source": "/(.*)", "headers": [

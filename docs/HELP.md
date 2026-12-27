@@ -76,4 +76,6 @@ The prompter may appear in a screen share or recording. Share a single window an
 
 Read the [privacy policy](../PRIVACY.md) for details on scripts and microphone access.
 
+[CueRafter website](https://cuerafter.paulnixon.in)
+
 Ask a question or report a problem through [GitHub Issues](https://github.com/Senku24/notch-prompter/issues). Issues are public. Leave out private script text and personal information.
