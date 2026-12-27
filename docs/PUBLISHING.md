@@ -49,19 +49,19 @@ The script runs the tests, builds the app, signs it, notarizes and staples the a
 From the merged `main`, tag the release and push the tag.
 
 ```sh
-git tag v2.0.1
-git push origin v2.0.1
+git tag v2.0.4
+git push origin v2.0.4
 ```
 
 The tag starts the Release workflow. If all six secrets in step 5 are set up, it signs, notarizes and publishes the build, and this step is done. Without them it would publish an ad hoc build, so cancel it and publish your own files.
 
 ```sh
 gh run cancel $(gh run list --workflow release.yml --limit 1 --json databaseId -q '.[0].databaseId')
-sed 's|<!-- SIGNING -->|This build is signed with Developer ID and notarized by Apple.|' docs/RELEASE_NOTES_2.0.1.md > build/notes.md
-gh release create v2.0.1 dist/* --verify-tag --title "CueRafter 2.0.1" --notes-file build/notes.md
+sed 's|<!-- SIGNING -->|This build is signed with Developer ID and notarized by Apple.|' docs/RELEASE_NOTES_2.0.4.md > build/notes.md
+gh release create v2.0.4 dist/* --verify-tag --title "CueRafter 2.0.4" --notes-file build/notes.md
 ```
 
-**Check.** The `v2.0.1` release shows the signed DMG, ZIP and `SHA256SUMS`, and the notes say the build is signed and notarized.
+**Check.** The `v2.0.4` release shows the signed DMG, ZIP and `SHA256SUMS`, and the notes say the build is signed and notarized. Then update the website download as described in step 6.
 
 ## 5. Set up signing for future GitHub releases
 
@@ -88,16 +88,32 @@ If `DEVELOPER_ID_P12` is absent, the workflow publishes an ad hoc build that mac
 
 ## 6. Publish a later version from a tag
 
-Raise `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in [`project.yml`](../project.yml). Add `docs/RELEASE_NOTES_<version>.md` and include the `<!-- SIGNING -->` marker for the workflow's signing sentence. Merge to `main` and tag the merged commit. For example, with your local checkout on the merged `main` for version `2.0.3`:
+Raise `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in [`project.yml`](../project.yml). Add `docs/RELEASE_NOTES_<version>.md` and include the `<!-- SIGNING -->` marker for the workflow's signing sentence. Merge to `main` and tag the merged commit. For example, with your local checkout on the merged `main` for version `2.0.4`:
 
 ```sh
-git tag v2.0.3
-git push origin v2.0.3
+git tag v2.0.4
+git push origin v2.0.4
 ```
 
 The Release workflow tests, builds and publishes the tagged version. When a release already exists for the tag, the workflow replaces its files. Edit the notes separately if they need to change.
 
 **Check.** The Release workflow succeeds for the tag and the GitHub release has the DMG, ZIP and `SHA256SUMS` for that version.
+
+### Update the website download
+
+Once the GitHub release is live and its DMG is available, update the version in both the tag and the filename in the `/download` destination in [vercel.json](../website/vercel.json). For 2.0.4, use:
+
+```text
+https://github.com/Senku24/notch-prompter/releases/download/v2.0.4/CueRafter-2.0.4.dmg
+```
+
+The static files live in [website/](../website/CONTEXT.md). Deploy them to the Vercel project `cuerafter`. Replace `<team>` with the Vercel team slug.
+
+```sh
+vercel deploy --prod --cwd website --scope <team>
+```
+
+**Check.** Open [the website](https://cuerafter.paulnixon.in) and confirm that its Download link redirects to the new GitHub DMG.
 
 ## 7. Confirm the Mac App Store name
 
@@ -128,7 +144,7 @@ In App Store Connect, open Apps > + > New App. Choose macOS, enter the new name,
 
 ## 9. Complete the store listing
 
-Use the subtitle, description, keywords and review notes in [the listing draft](store/listing.md). Set the category to Productivity. Add the support URL, privacy policy URL and copyright from the same draft. Set App Privacy to “Data Not Collected,” complete the age rating and set the price. Upload the [store screenshots](store/screenshots). A short screen recording of voice following can help App Review.
+Use the subtitle, description, keywords and review notes in [the listing draft](store/listing.md). Set the category to Productivity. Add the support URL, privacy policy URL, marketing URL and copyright from the same draft. Set App Privacy to “Data Not Collected,” complete the age rating and set the price. Upload the [store screenshots](store/screenshots). A short screen recording of voice following can help App Review.
 
 **Check.** The app record shows the completed metadata, privacy answers, age rating, price and screenshots.
 

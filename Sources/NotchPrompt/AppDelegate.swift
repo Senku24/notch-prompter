@@ -79,7 +79,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // MARK: Shortcuts
 
-    private func registerHotKeys() { hotKeys.register(model.hotKeys, prompterVisible: model.prompterVisible || tour?.model.prompterVisible == true) }
+    private func registerHotKeys() {
+        tour?.use(model.hotKeys)
+        hotKeys.register(model.hotKeys, prompterVisible: model.prompterVisible || tour?.model.prompterVisible == true)
+    }
 
     /// Try every shortcut once, so Settings can say which ones are taken.
     private func checkHotKeys() {
@@ -160,6 +163,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc func showWelcome() {
+        if let welcome, tour?.isOpen == true { return present(welcome) }
+        controller.hide()       // shortcuts belong to the tour from here on
         let tour = tour ?? makeTour()
         tour.open(like: model)
         let host = NSHostingController(rootView: WelcomeView(model: model, tour: tour, write: { [weak self] in
@@ -175,7 +180,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             handFocusBack()
         }, skip: { [weak self] in self?.showEditor() }))
         host.sizingOptions = []
-        let w = welcome ?? NSWindow(contentViewController: host)
+        let w = NSWindow(contentViewController: host)
         w.styleMask = [.titled, .closable, .fullSizeContentView]
         w.titleVisibility = .hidden
         w.titlebarAppearsTransparent = true
@@ -183,7 +188,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         w.appearance = NSAppearance(named: .darkAqua)
         w.isReleasedWhenClosed = false
         w.isMovableByWindowBackground = true
-        if !w.isVisible, let screen = PrompterController.screen(model.display)?.visibleFrame {
+        if let screen = PrompterController.screen(model.display)?.visibleFrame {
             // On the prompter's display and low enough to leave it in view.
             w.setContentSize(WelcomeView.size)
             w.setFrameOrigin(NSPoint(x: screen.midX - w.frame.width / 2, y: max(screen.minY, screen.maxY - 230 - w.frame.height)))
@@ -194,7 +199,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func makeTour() -> Tour {
         let t = Tour(like: model)
-        t.onBegin = { [weak self] in self?.controller.hide() }
         t.controller.onVisibility = { [weak self] in self?.registerHotKeys() }
         t.controller.onEdit = { [weak self] in self?.showEditor() }
         tour = t
@@ -203,7 +207,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     /// Closing the window also ends the tour, see `windowClosed`.
     private func endWelcome() {
-        if welcome?.isVisible == true { welcome?.close() }
+        if tour?.isOpen == true { welcome?.close() }       // not isVisible: that is false while the app is hidden
     }
 
     @objc func showAbout() {
@@ -239,7 +243,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func windowClosed(_ note: Notification) {
-        if let w = note.object as? NSWindow, w === welcome { model.prefs.welcomed = true; tour?.close() }
+        if let w = note.object as? NSWindow, w === welcome {
+            model.prefs.welcomed = true
+            tour?.close()
+            welcome = nil
+            DispatchQueue.main.async { w.contentViewController = nil }      // or its animations would run on, unseen
+        }
         DispatchQueue.main.async { [weak self] in self?.leaveDockIfIdle() }
     }
 
@@ -250,9 +259,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     /// Starting from the editor puts it away and returns to the app the user was in, usually the call.
-    private func startOrMinimize() { endWelcome(); leavingEditor { $0.toggle() } }
+    private func startOrMinimize() { leavingEditor { $0.toggle() } }
 
     private func leavingEditor(_ act: (PrompterController) -> Void) {
+        endWelcome()
         let starting = !model.prompterVisible
         act(controller)
         guard starting, model.prompterVisible, let editor, editor.isKeyWindow else { return }

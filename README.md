@@ -9,6 +9,7 @@
 </p>
 
 <p align="center">
+  <a href="https://cuerafter.paulnixon.in">Website</a> ·
   <a href="https://github.com/Senku24/notch-prompter/releases">Download</a> ·
   <a href="PRIVACY.md">Privacy</a> ·
   <a href="https://github.com/Senku24/notch-prompter/issues">GitHub Issues</a>
@@ -24,7 +25,7 @@ CueRafter runs on Apple silicon and Intel Macs with macOS 14 or later. Voice fol
 
 1. Download the DMG from [GitHub Releases](https://github.com/Senku24/notch-prompter/releases). Check the release notes for the build's signing status.
 2. Open the DMG, drag CueRafter to Applications and open it there. For an unsigned beta, see the [first launch instructions](docs/INSTALL.txt).
-3. Choose **Try the Practice Script** or **Write a Script**. You can always return to the editor from the CueRafter menu bar icon.
+3. Choose **Start Tour** to try the prompter. At the end, choose **Try the Practice Script** or **Write a Script**. Choose **Skip Tour** to open the editor right away.
 
 To verify the download, run `shasum -a 256 CueRafter-*.dmg` in the download folder. Compare the result with the entry for your DMG in the release's `SHA256SUMS`.
 

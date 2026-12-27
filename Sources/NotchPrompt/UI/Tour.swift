@@ -17,8 +17,6 @@ final class Tour {
 
     let model: AppModel
     @ObservationIgnored let controller: PrompterController
-    /// The tour's prompter is about to take the place of the reader's own.
-    @ObservationIgnored var onBegin: () -> Void = {}
     @ObservationIgnored private var wasHidden = false
     @ObservationIgnored private var next: Task<Void, Never>?
 
@@ -29,10 +27,12 @@ final class Tour {
         try? FileManager.default.removeItem(at: root)
         model = AppModel(library: ScriptLibrary(root: root), prefs: Preferences(defaults: defaults))
         model.countdown = 0
+        model.voice = false         // a launch argument reaches every defaults suite, and the tour never listens
         model.display = own.display
         model.hotKeys = own.hotKeys
         model.addScript(name: L.appName)       // the prompter's header shows it on displays without a notch
         controller = PrompterController(model: model)
+        controller.onAction = { [weak self] in if $0 == .pause { self?.did(.pause) } }
         watch()
     }
 
@@ -43,10 +43,17 @@ final class Tour {
     func open(like own: AppModel) {
         guard !isOpen else { return }
         model.display = own.display
-        model.hotKeys = own.hotKeys
+        use(own.hotKeys)
         stage = .opening
         isDone = false
         isOpen = true
+    }
+
+    /// The shortcuts can change in Settings while the tour is open.
+    func use(_ hotKeys: [HotKeyAction: HotKey]) {
+        guard model.hotKeys != hotKeys else { return }
+        model.hotKeys = hotKeys
+        if case .step(let n) = stage { model.text = says(n); model.saveNow() }
     }
 
     func close() {
@@ -57,7 +64,6 @@ final class Tour {
 
     func begin() {
         guard stage == .opening else { return }
-        onBegin()
         go(to: .step(0))
     }
 
@@ -71,6 +77,8 @@ final class Tour {
         if stage == .opening { if action == .toggle { begin() } } else { controller.perform(action, confirm: true) }
     }
 
+    private func says(_ n: Int) -> String { L.tourSteps[n].says.replacingOccurrences(of: "{keys}", with: keys.joined()) }
+
     private func go(to stage: Stage) {
         next?.cancel()
         self.stage = stage
@@ -78,7 +86,7 @@ final class Tour {
         wasHidden = false
         switch stage {
         case .opening: return
-        case .step(let n): model.text = L.tourSteps[n].says.replacingOccurrences(of: "{keys}", with: keys.joined())
+        case .step(let n): model.text = says(n)
         case .ending: model.text = L.tourEndSays
         }
         model.saveNow()
@@ -89,7 +97,7 @@ final class Tour {
 
     private func watch() {
         withObservationTracking {
-            _ = (model.engine.isPaused, model.engine.isScrubbing, model.engine.phase, model.prompterVisible)
+            _ = (model.engine.isScrubbing, model.engine.autoCloseHeld, model.engine.phase, model.prompterVisible)
         } onChange: { [weak self] in
             Task { @MainActor in
                 self?.notice()
@@ -99,20 +107,21 @@ final class Tour {
     }
 
     private func notice() {
-        guard isOpen, !isDone, case .step(let n) = stage else { return }
-        let engine = model.engine
-        if !model.prompterVisible { wasHidden = true }
-        let did = switch Self.asks[n] {
-        case .pause: engine.isPaused
-        case .scroll: engine.isScrubbing
-        case .hide: wasHidden && model.prompterVisible
+        guard isOpen, !isDone, case .step = stage else { return }
+        if model.engine.isScrubbing { did(.scroll) }
+        if !model.prompterVisible { wasHidden = true } else if wasHidden { did(.hide) }
+        if !isDone, repeats {
+            after(0.6) { if $0.repeats { $0.controller.startOver() } }      // says it again until it is done
         }
-        if did {
-            isDone = true
-            after(1.4) { $0.skipStep() }
-        } else if engine.phase == .finished {
-            after(0.6) { if $0.model.engine.phase == .finished { $0.controller.startOver() } }      // says it again until it is done
-        }
+    }
+
+    private var repeats: Bool { model.engine.phase == .finished && !model.engine.autoCloseHeld }
+
+    /// Pausing is reported by the controller, because the prompter also pauses by itself when the display goes to sleep.
+    private func did(_ ask: Ask) {
+        guard isOpen, !isDone, case .step(let n) = stage, Self.asks[n] == ask else { return }
+        isDone = true
+        after(1.4) { $0.skipStep() }
     }
 
     private func after(_ seconds: Double, _ act: @escaping @MainActor (Tour) -> Void) {

@@ -1,7 +1,7 @@
 // The prompter on this page follows the same rules as the app: lines hold still while they are read,
 // the pointer halves the speed, a click pauses, scrolling moves through the script.
 const $ = (s, root = document) => root.querySelector(s), $$ = (s, root = document) => [...root.querySelectorAll(s)];
-const calm = matchMedia("(prefers-reduced-motion: reduce)");
+const calm = matchMedia("(prefers-reduced-motion: reduce)"), touch = matchMedia("(hover: none) and (pointer: coarse)");
 const copy = JSON.parse($("#copy").textContent);
 
 /* ---------- Prompter ---------- */
@@ -10,14 +10,24 @@ const LINE = 32, ruler = document.createElement("canvas").getContext("2d");
 const p = { text: "", lines: [], weights: [], total: 0, at: 0, shown: 0, wpm: 140, paused: false, hover: false, countdown: 0, closed: false, doneAt: 0, onEnd: null };
 
 const words = t => t.split(/\s+/).filter(Boolean);
+// Some languages write without spaces, so long runs are counted and broken by the browser's own rules.
+const cut = (t, by) => window.Intl?.Segmenter ? [...new Intl.Segmenter(undefined, { granularity: by }).segment(t)] : [...t].map(segment => ({ segment, isWordLike: true }));
+const tally = t => words(t).reduce((n, w) => n + (w.length > 12 ? Math.max(1, cut(w, "word").filter(s => s.isWordLike).length) : 1), 0);
 function wrap(text) {
   ruler.font = `600 ${innerWidth <= 820 ? 20 : 22}px -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "Segoe UI", sans-serif`;
   const max = linesBox.clientWidth - 40, out = [];
   for (const part of text.split("\n")) {
     let line = "";
-    for (const w of words(part)) {
+    const wide = t => ruler.measureText(t).width > max;
+    const pieces = words(part).flatMap(w => {
+      if (!wide(w)) return [w];
+      const bits = [""];
+      for (const { segment } of cut(w, "grapheme")) wide(bits.at(-1) + segment) ? bits.push(segment) : bits[bits.length - 1] += segment;
+      return bits;
+    });
+    for (const w of pieces) {
       const next = line ? line + " " + w : w;
-      if (line && ruler.measureText(next).width > max) { out.push(line); line = w; } else line = next;
+      if (line && wide(next)) { out.push(line); line = w; } else line = next;
     }
     if (line) out.push(line);
   }
@@ -26,7 +36,7 @@ function wrap(text) {
 function setText(text) {
   p.text = text;
   p.lines = wrap(text);
-  p.weights = p.lines.map(l => words(l).length);
+  p.weights = p.lines.map(tally);
   p.total = p.weights.reduce((a, b) => a + b, 0);
   p.at = Math.min(p.at, Math.max(0, p.total - 0.01));
   linesBox.replaceChildren(...p.lines.map(t => Object.assign(document.createElement("div"), { className: "line", textContent: t })));
@@ -72,7 +82,7 @@ function frame(now) {
     }
     fill.style.transform = `scaleX(${p.total ? p.at / p.total : 0})`;
     left.textContent = p.hover && !p.paused ? copy.half : clock(Math.ceil((p.total - p.at) * 60 / p.wpm));
-    if (p.total && p.at >= p.total && !p.typing) {
+    if (p.total && p.at >= p.total && !p.typing && !p.paused) {
       p.doneAt ||= now;
       if (now - p.doneAt > 1800) { p.doneAt = 0; p.onEnd ? p.onEnd() : p.at = 0; }
     } else p.doneAt = 0;
@@ -110,7 +120,7 @@ function enter(name) {
   scene = name;
   if (name === "hero") read(copy.hero);
   if (name === "play") { read(mine()); p.typing = document.activeElement === input; }
-  if (name === "end") read(copy.end, { onEnd: () => p.at = p.total });
+  if (name === "end") read(touch.matches ? copy.end.split("\n").slice(0, 2).join("\n") : copy.end, { onEnd: () => p.at = p.total });
   if (name !== "play") p.typing = false;
   open(name !== "tucked" && !p.closed);
 }
@@ -130,7 +140,7 @@ addEventListener("scroll", makeRoom, { passive: true });
 
 /* ---------- Your turn ---------- */
 function stats() {
-  const n = words(mine()).length;
+  const n = tally(mine());
   $(".stats").textContent = copy.stats.replace("{words}", n).replace("{time}", clock(Math.ceil(n * 60 / speed.value)));
   $("#wpm").textContent = `${speed.value} wpm`;
 }
@@ -161,27 +171,27 @@ function aim(jitter = 0) { const l = looks[look]; pupils.forEach(e => e.style.tr
 pills.forEach((b, i) => b.addEventListener("click", () => { chosen = true; gaze(i); }));
 gaze(0);
 const blink = () => { $$(".eyes").forEach(e => { e.classList.add("blink"); setTimeout(() => e.classList.remove("blink"), 130); }); };
-if (!calm.matches) {
+{
   let step = 0;
   // Reading makes eyes sweep; next to the camera the sweep is small.
-  setInterval(() => aim([-1, 0, 1, 0][step++ % 4] * (look === 2 ? 1.5 : 7)), 420);
-  setInterval(blink, 3700);
-  setInterval(() => { if (!chosen && !document.hidden) gaze((look + 1) % 3); }, 3600);
+  setInterval(() => calm.matches || aim([-1, 0, 1, 0][step++ % 4] * (look === 2 ? 1.5 : 7)), 420);
+  setInterval(() => calm.matches || blink(), 3700);
+  setInterval(() => { if (!chosen && !document.hidden && !calm.matches) gaze((look + 1) % 3); }, 3600);
 }
 const peek = $(".peek");
 addEventListener("pointermove", e => {
-  if (scene !== "end") return;
+  if (scene !== "end" || calm.matches) return;
   const r = peek.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2), d = Math.hypot(dx, dy) || 1, k = Math.min(d / 14, 20);
   $$(".pupils", peek).forEach(q => q.style.transform = `translate(${dx / d * k}px, ${dy / d * k}px)`);
 }, { passive: true });
 
 /* ---------- Voice, acted out ---------- */
 const say = $(".say"), said = $$("i", say);
-if (!calm.matches) {
+{
   let i = 0, wait = 0, seen = false;
   new IntersectionObserver(([e]) => seen = e.isIntersecting, { threshold: 0.4 }).observe(say);
   setInterval(() => {
-    if (!seen || document.hidden) return;
+    if (!seen || document.hidden || calm.matches) return;
     if (wait > 0) return void wait--;
     if (i >= said.length) { said.forEach(w => w.classList.remove("said")); i = 0; wait = 2; return say.classList.remove("talking"); }
     say.classList.add("talking");

@@ -96,6 +96,8 @@ enum DebugSupport {
             tour.perform(.toggle)
             NSApp.windows.forEach { $0.sharingType = .readOnly }
             await wait(2); save(w, out, "pause"); panel("pause-panel")
+            NSWorkspace.shared.notificationCenter.post(name: NSWorkspace.screensDidSleepNotification, object: nil); await wait(1.8)
+            print("display asleep:", tour.stage, tour.isDone); tour.controller.startOver(); await wait(0.5)
             tour.controller.perform(.pause); await wait(0.6); save(w, out, "pause-done"); await wait(1.6)
             print("after pausing:", tour.stage)
             save(w, out, "scroll"); panel("scroll-panel"); await wait(12)
@@ -105,7 +107,11 @@ enum DebugSupport {
             tour.perform(.toggle); await wait(1); save(w, out, "hidden"); print("hidden:", tour.stage, tour.isDone, tour.model.prompterVisible)
             tour.perform(.toggle); await wait(1.9); save(w, out, "cards"); print("after hiding and showing:", tour.stage)
             await wait(3); save(w, out, "ending"); panel("ending-panel")
-            w.close(); await wait(0.6)
+            app.showWelcome(); print("asked for again while open:", tour.stage)
+            NSApp.hide(nil); await wait(0.5); app.showEditor(); await wait(0.8)
+            print("editor opened while hidden: tour open", tour.isOpen, "window empty", w.contentViewController == nil)
+            app.showWelcome(); await wait(0.5); tour.begin(); await wait(1); print("replayed:", tour.stage, "microphone:", tour.model.voice)
+            NSApp.windows.first { $0.title == L.welcomeMenu && $0.isVisible }?.close(); await wait(0.6)
             print("closed:", m.prefs.welcomed, tour.model.prompterVisible, "own scripts:", m.library.scripts.count, "selected at:", m.engine.progress)
         } else if part == "overlay" {
         c.show()

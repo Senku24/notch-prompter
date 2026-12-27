@@ -12,6 +12,7 @@ The CueRafter app record exists in App Store Connect. The owner can decide wheth
 | --- | --- |
 | Support URL | https://github.com/Senku24/notch-prompter/blob/main/docs/HELP.md |
 | Privacy policy URL | https://github.com/Senku24/notch-prompter/blob/main/PRIVACY.md |
+| Marketing URL | https://cuerafter.paulnixon.in |
 | Copyright | 2026 Nixon Paul |
 
 Counts include spaces and line breaks inside each field.
@@ -83,11 +84,13 @@ Many storefronts, including the UK and India, show this language. The name, subt
 Set a target time for your talk and CueRafter calculates the pace. Rehearse a few lines now and pick up where you left off, even after you quit.
 ```
 
-## What's new (1326/4000 characters)
+## What's new (1468/4000 characters)
 
 Save this text for a later submission. App Store Connect does not ask for it on the first version.
 
 ```text
+A short first-run tour shows you how to pause, scroll, and hide and show the prompter with its shortcut. Replay it from Help > Show Welcome.
+
 The highlight follows your voice more closely. Words recognized late no longer move the script ahead. Fixed a crash that could occur when changing audio input during voice following. The first time you use voice following after updating, macOS may download another Apple language model for your chosen language. If your Mac is offline, voice following can use a model already installed for that language.
 
 The microphone turns off and the script holds its place when the display or Mac goes to sleep. If your script has no words to follow, or voice following runs into a problem, you can choose Use Timer, including from the menu bar. Voice following can finish the script when you turn it on during the last word.
@@ -99,15 +102,15 @@ The display list refreshes when you connect a display. Icons are fixed on macOS 
 Delete in the library sidebar applies only to visible search results. If a script from version 0.9 could not be copied, CueRafter tells you and retries when you open the app. The original stays in place. CueRafter warns you when you quit if it could not save your reading place.
 ```
 
-## App Review notes (1279/4000 characters and bytes)
+## App Review notes (1501/4000 characters and bytes)
 
 ```text
 This is a menu bar app. The menu bar icon is always available while the app is running, even with no window open. The app has no in-app purchases and no network access. No account or sign-in is required.
 
-1. On first launch, choose Try the Practice Script. To return to the welcome screen, open the editor and choose Help > Show Welcome.
+1. On first launch, choose Start Tour. Click the prompter text to pause, scroll over it with two fingers, then press Control-Command-P twice to hide and show it. Each step advances when you finish it. Choose Next to skip any step. On the last page, choose Try the Practice Script. To replay the tour, open the editor and choose Help > Show Welcome.
 2. Wait for the countdown or click the text to skip it. Click again to pause or resume. Scroll over the text with two fingers to move through the script.
 3. Press Control-Command-P to minimize the prompter. Click the icon with left-aligned lines in the menu bar and choose Open Script Editor. Choose Resume or Start Over.
-4. To test optional voice following on macOS 26 or later, minimize the prompter and open Settings > Voice from the menu bar icon. Turn on Follow my voice, allow microphone access and choose an English language option for the practice script. macOS may download a language model. Wait for Ready, then start the practice script from the beginning.
+4. To test optional voice following on macOS 26 or later, keep the prompter minimized and open Settings > Voice from the menu bar icon. Turn on Follow my voice, allow microphone access and choose an English language option for the practice script. macOS may download a language model. Wait for Ready, then start the practice script from the beginning.
 5. Read the first few lines aloud, then stop speaking. The prompter advances when it recognizes words from the script and waits while you are silent. Click the text to pause and release the microphone. Timed reading works without microphone permission on macOS 14 or later.
 ```
 

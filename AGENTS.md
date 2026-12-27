@@ -36,7 +36,7 @@ Pass these launch arguments to a Debug app, for example with `open -g path/to/No
 | --- | --- |
 | `-demo YES` | Use a temporary library and isolated defaults. Pair it with other Debug modes. |
 | `-autoStart YES` | Show the overlay at launch. |
-| `-snapshots overlay\|windows\|voice\|store` | Choose one mode. Capture overlay or windows, log voice progress and take samples, or capture the App Store pictures. Output goes to a temporary folder. The app quits when done. |
+| `-snapshots overlay\|windows\|voice\|store\|tour` | Choose one mode. Capture overlay or windows, sample voice progress, capture App Store pictures, or check tour steps and save pictures. Output goes to a temporary folder. The app quits when done. |
 | `-fakeNotch YES` | Simulate notch geometry on the selected screen. |
 | `-voiceFile path` | Feed a recording in place of microphone input. Use a sandbox-readable path. This bypasses live input and its permission check. |
 
@@ -44,5 +44,6 @@ Pass these launch arguments to a Debug app, for example with `open -g path/to/No
 
 - [App entry point and configuration](Sources/NotchPrompt/CONTEXT.md), [core logic and storage](Sources/NotchPrompt/Core/CONTEXT.md), [UI](Sources/NotchPrompt/UI/CONTEXT.md), [voice](Sources/NotchPrompt/Voice/CONTEXT.md) and [Debug support](Sources/NotchPrompt/Debug/CONTEXT.md).
 - [XCTest](Tests/NotchPromptTests/CONTEXT.md), [local scripts](scripts/CONTEXT.md), [GitHub workflows](.github/workflows) and [project documents](docs/CONTEXT.md).
+- [Website](website/CONTEXT.md) holds the static site and download redirect.
 
 Use the existing branch and keep unrelated edits. Review the diff and verify the affected behavior before committing or pushing. Release tags match `MARKETING_VERSION`. Publishing and uploads require authorization. Keep signing assets out of the repository. Report observed results and unverified cases plainly.

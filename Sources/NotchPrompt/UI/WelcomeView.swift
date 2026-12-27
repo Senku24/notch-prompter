@@ -245,12 +245,13 @@ private struct Pressing: View {
 /// Cue cards thrown in the air once, for getting through it.
 private struct CueCards: View {
     @State private var start = Date.now
+    @State private var isOver = false
     private static let colors = [Color(red: 0.35, green: 0.85, blue: 1), Color(red: 0.65, green: 0.55, blue: 1), Color(red: 1, green: 0.45, blue: 0.75), .white]
 
     var body: some View {
-        TimelineView(.animation(paused: false)) { time in
+        TimelineView(.animation(paused: isOver)) { time in
             let t = time.date.timeIntervalSince(start)
-            if t < 3 {
+            if !isOver {
                 Canvas { context, size in
                     for i in 0..<34 {
                         let a = Double(i) * 2.399, speed = 170 + Double(i * 53 % 190)       // spread evenly, without a random source to redraw differently
@@ -264,5 +265,6 @@ private struct CueCards: View {
                 }
             }
         }
+        .task { try? await Task.sleep(for: .seconds(3)); isOver = true }
     }
 }

@@ -93,13 +93,13 @@
     <h2>Give me a line of your own.</h2>
     <p class="lead">The notch at the top of the page reads it back. Your text stays on this page.</p>
     <label class="sr" for="line">Give me a line of your own.</label>
-    <textarea id="line" maxlength="1200" spellcheck="false" placeholder="Hi, everyone. I’ll keep this short. I can see the next meeting on my calendar too."></textarea>
+    <textarea id="line" autocomplete="off" maxlength="1200" spellcheck="false" placeholder="Hi, everyone. I’ll keep this short. I can see the next meeting on my calendar too."></textarea>
     <div class="row">
       <button class="go" type="button">Read It Back</button>
       <div class="pills"><button class="pill" type="button" data-sample="0">Job interview</button><button class="pill" type="button" data-sample="1">Standup</button><button class="pill" type="button" data-sample="2">Wedding toast</button></div>
     </div>
     <div class="row">
-      <label class="speed">Words per minute<input id="speed" type="range" min="60" max="240" step="10" value="140"><output id="wpm" for="speed"></output></label>
+      <label class="speed">Words per minute<input id="speed" autocomplete="off" type="range" min="60" max="240" step="10" value="140"><output id="wpm" for="speed"></output></label>
       <span class="stats"></span>
     </div>
   </div>
